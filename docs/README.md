@@ -1,142 +1,20 @@
-# Alpha Arena · A股版 - 文档中心
+# Alpha Arena · A股版 — 文档中心
 
-欢迎来到 Alpha Arena 项目文档中心！
+当前项目文档已精简整理为以下 **10 份核心活跃文档**（另保留原始产品参考图 `requirements/image.png`）：
 
----
+## 核心文档索引
 
-## 📚 文档导航
+| 分类 | 文档 | 说明 |
+|------|------|------|
+| 总览 | [README.md](../README.md) | 项目定位、核心功能、快速启动与 API 速览 |
+| 启动与运行 | [启动指南](guide/START.md) | 本地 SQLite 零配置启动、PostgreSQL 启动与盘中监听说明 |
+| 部署 | [Docker 部署指南](guide/DOCKER_DEPLOYMENT.md) | Docker Compose 一键部署与常用运维命令 |
+| 开发 | [开发指南](guide/DEVELOPMENT.md) | 目录架构、开发命令与核心开发约定 |
+| 行情源 | [行情与 Tushare 说明](guide/TUSHARE_SETUP.md) | 腾讯免积分真实 A 股/ETF 行情（主源）与 Tushare 备选说明 |
+| AI 接入 | [AI 模型配置完整指南](ai/AI模型配置完整指南.md) | 3 步快速开始、2026-12 最新 Model ID 清单、双模式协议与回退机制 |
+| API | [API 完整使用示例](api/API使用示例.md) | 策略、盘中监听 SSE、实盘回合、回测、排行榜、模型、诊股与认证接口 |
+| 数据库 | [数据库架构说明](../database/README.md) | 8 张核心表结构、幂等自动升级与 SQLite/PostgreSQL 双模式 |
+| 进度 | [项目当前状态](project/PROJECT_STATUS.md) | v1.1 最新架构与功能完成清单 |
+| 需求参考 | [原始需求](requirements/README.md) | 初始产品构想与设计参考图（`requirements/image.png`） |
 
-### 🚀 快速开始
-
-- **[快速启动指南](guide/快速启动.txt)** - 中文快速指南
-- **[启动指南](guide/START.md)** - 详细启动步骤
-- **[快速开始](guide/QUICKSTART.md)** - 基础快速开始
-
-### 📖 开发指南
-
-- **[开发指南](guide/DEVELOPMENT.md)** - 参与开发的完整指南
-- **[Docker部署指南](guide/DOCKER_DEPLOYMENT.md)** - 🐳 Docker 一键部署（推荐）
-- **[部署指南](guide/DEPLOYMENT.md)** - 传统生产环境部署指南
-- **[Tushare配置](guide/TUSHARE_SETUP.md)** - Tushare API配置
-
-### 🤖 AI集成
-
-- **[AI集成说明](ai/AI集成说明.md)** - AI模型集成概述
-- **[AI配置快速开始](ai/AI配置快速开始.md)** - 3步快速配置
-- **[AI模型配置完整指南](ai/AI模型配置完整指南.md)** - 完整配置指南
-- **[AI配置指南](ai/AIConfig指南.md)** - 详细配置说明
-- **[AI使用示例](ai/AI使用示例.md)** - 使用示例代码
-
-### 🔌 API文档
-
-- **[API使用示例](api/API使用示例.md)** - API详细使用说明
-
-### 📊 项目文档
-
-- **[项目总结](project/项目总结.md)** - 项目总结
-- **[项目开发完成](project/项目开发完成.md)** - 开发完成报告
-- **[项目完成情况](project/项目完成情况.md)** - 完成情况清单
-- **[完成情况总结](project/完成情况总结.md)** - 详细完成总结
-- **[项目状态](project/PROJECT_STATUS.md)** - 项目当前状态
-
-### 📋 需求文档
-
-- **[产品需求](requirements/README.md)** - 原始产品需求文档
-
----
-
-## 🎯 快速导航
-
-### 新手上路
-
-1. [快速启动指南](guide/快速启动.txt) - 快速开始
-2. [README.md](../README.md) - 项目总览
-3. [启动指南](guide/START.md) - 详细配置
-
-### 配置AI模型
-
-1. [AI配置快速开始](ai/AI配置快速开始.md)
-2. [AI模型配置完整指南](ai/AI模型配置完整指南.md)
-3. [AI使用示例](ai/AI使用示例.md)
-
-### 开发和部署
-
-1. [Docker部署指南](guide/DOCKER_DEPLOYMENT.md) 🐳 - 一键部署（推荐）
-2. [开发指南](guide/DEVELOPMENT.md)
-3. [部署指南](guide/DEPLOYMENT.md)
-4. [API文档](api/API使用示例.md)
-
----
-
-## 📁 文档结构
-
-```
-docs/
-├── guide/          # 使用指南
-│   ├── START.md
-│   ├── DEVELOPMENT.md
-│   ├── DEPLOYMENT.md
-│   ├── DOCKER_DEPLOYMENT.md  # 🐳 Docker部署指南
-│   ├── QUICKSTART.md
-│   ├── 快速启动.txt
-│   └── TUSHARE_SETUP.md
-│
-├── ai/             # AI集成文档
-│   ├── AI集成说明.md
-│   ├── AI配置快速开始.md
-│   ├── AI模型配置完整指南.md
-│   ├── AIConfig指南.md
-│   └── AI使用示例.md
-│
-├── api/            # API文档
-│   └── API使用示例.md
-│
-└── project/        # 项目文档
-    ├── 项目总结.md
-    ├── 项目开发完成.md
-    ├── 项目完成情况.md
-    ├── 完成情况总结.md
-    └── PROJECT_STATUS.md
-```
-
----
-
-## 🎓 学习路径
-
-### 初学者
-
-1. 阅读 [README.md](../README.md) 了解项目
-2. 按照 [快速启动指南](guide/快速启动.txt) 启动项目
-3. 参考 [启动指南](guide/START.md) 配置环境
-
-### 开发者
-
-1. 阅读 [开发指南](guide/DEVELOPMENT.md)
-2. 学习 [API文档](api/API使用示例.md)
-3. 参考 [开发完成报告](project/项目开发完成.md)
-
-### AI集成
-
-1. 从 [AI配置快速开始](ai/AI配置快速开始.md) 开始
-2. 阅读 [AI模型配置完整指南](ai/AI模型配置完整指南.md)
-3. 参考 [AI使用示例](ai/AI使用示例.md)
-
----
-
-## 📝 文档更新
-
-- **最后更新**: 2024年1月
-- **版本**: v0.1.0
-
----
-
-## 🆘 需要帮助？
-
-- 查看 [开发指南](guide/DEVELOPMENT.md)
-- 查看 [常见问题](../README.md#常见问题)
-- 提交 Issue
-
----
-
-**祝您使用愉快！** 🚀
-
+- **当前版本**：v1.1.0（2026 年 12 月）

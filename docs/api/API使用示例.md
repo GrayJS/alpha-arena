@@ -1,12 +1,10 @@
-# API 使用示例
+# API 完整使用示例（v1.1）
 
-本文档提供 Alpha Arena 后端 API 的详细使用示例。
-
-## 基础信息
+本文档覆盖 **Alpha Arena · A股版（v1.1）** 后端全部核心接口。
 
 - **Base URL**: `http://localhost:3000/api`
-- **Response Format**: JSON
-- **统一响应格式**:
+- **健康检查**: `GET http://localhost:3000/health`
+- **统一 JSON 响应格式**:
 ```json
 {
   "code": 0,
@@ -14,432 +12,214 @@
   "message": "success"
 }
 ```
+> 需要身份信息的写操作可选携带 `Authorization: Bearer <JWT_TOKEN>`。
 
 ---
 
-## API 端点
+## 1. 全局统一策略 & 双模式 API（`/api/strategy`）
 
-### 1. 模型管理 API
-
-#### 获取模型列表
+### 获取当前统一策略、预设模板与股票/ETF 目录
 ```http
-GET /api/models
+GET /api/strategy
 ```
+返回 `strategy`（含 `selectionMode`、`fixedSymbols`、`stockPool`、`systemPrompt` 以及盘中监听与触发频率配置）、`presets`、`scopePresets` 与 `catalog`。
 
-**查询参数**:
-- `page`: 页码（默认 1）
-- `pageSize`: 每页数量（默认 10）
-- `isActive`: 是否启用（true/false）
-- `riskProfile`: 风险偏好（conservative/moderate/aggressive）
-
-**示例**:
-```bash
-curl http://localhost:3000/api/models?page=1&pageSize=10
+### 热更新统一策略与盘中监听频率（即时生效，无需重启）
+```http
+PUT /api/strategy
+Content-Type: application/json
 ```
-
-**响应**:
 ```json
 {
-  "code": 0,
-  "data": {
-    "list": [
-      {
-        "id": 1,
-        "name": "GPT-4 量化策略",
-        "algorithm": "GPT-4",
-        "description": "基于GPT-4的智能量化策略",
-        "riskProfile": "aggressive",
-        "isActive": true,
-        "createdAt": "2024-01-01T00:00:00.000Z",
-        "updatedAt": "2024-01-01T00:00:00.000Z"
-      }
-    ],
-    "total": 10,
-    "page": 1,
-    "pageSize": 10,
-    "totalPages": 1
-  },
-  "message": "success"
+  "name": "A股均衡趋势多因子策略（默认基准）",
+  "selectionMode": "fixed",
+  "fixedSymbols": ["600519", "300750", "510300", "159915"],
+  "maxSingleWeight": 0.3,
+  "maxPositions": 5,
+  "stopLossPct": -8,
+  "takeProfitPct": 15,
+  "monitorEnabled": true,
+  "monitorIntervalSec": 30,
+  "tradingHoursOnly": true,
+  "triggerMode": "hybrid",
+  "decisionIntervalMin": 30,
+  "alertPriceChangePct": 2.0,
+  "alertTriggerOnStopTake": true,
+  "alertCooldownMin": 10,
+  "autoUseStrictLLM": false
 }
 ```
 
-#### 获取模型详情
+### 实时查询任意 6 位股票/场内 ETF 并补齐 90 日真实 K 线
 ```http
-GET /api/models/:id
+POST /api/strategy/lookup-symbol
+Content-Type: application/json
+
+{ "code": "510500" }
 ```
 
-**示例**:
-```bash
-curl http://localhost:3000/api/models/1
-```
-
-#### 创建新模型
+### 按当前策略重置竞技场账本
 ```http
-POST /api/models
+POST /api/strategy/reset-arena
+Content-Type: application/json
+
+{ "mode": "clean" }
+```
+- `mode: "clean"`：清空全部历史交易与持仓至 Day 0（全员初始资金、净值 `1.0000`），适合开启真实 LLM 实盘对比；
+- `mode: "demo_replay"`：按当前策略与选股模式基于真实历史 K 线重跑 90 日建账。
+
+---
+
+## 2. 盘中自动监听 & SSE 实时推送 API（`/api/monitor`）
+
+### 获取盘中监听状态、交易时段、倒计时与最近日志
+```http
+GET /api/monitor/status
 ```
 
-**请求体**:
+### 暂停 / 恢复盘中自动监听
+```http
+POST /api/monitor/toggle
+Content-Type: application/json
+
+{ "enabled": true }
+```
+
+### 立即扫盘（拉取最新实时行情并检测价格/止盈止损异动）
+```http
+POST /api/monitor/poll-now
+Content-Type: application/json
+
+{ "allowTrigger": true }
+```
+
+### SSE 实时推送流（前端免刷新同步）
+```http
+GET /api/monitor/stream
+Accept: text/event-stream
+```
+推送事件：`connected`、`heartbeat`、`config`、`poll`、`alert`、`round_start`、`round_done`。
+
+---
+
+## 3. 实盘竞技聚合与回合 API（`/api/arena`）
+
+### 获取首页实盘总览（指数 + 策略 + 多模型曲线 + 决策对比矩阵 + 成交/ModelChat/持仓）
+```http
+GET /api/arena/overview?range=all
+```
+- `range`: `all` | `3m` | `1m` | `1w`
+
+### 手动触发一轮同策略实时 AI 交易
+```http
+POST /api/arena/run-round
+Content-Type: application/json
+```
 ```json
 {
-  "name": "新模型",
-  "algorithm": "XGBoost",
-  "description": "模型描述",
-  "riskProfile": "moderate"
+  "selectionMode": "fixed",
+  "preferLLM": true,
+  "strictLLM": false,
+  "fetchRealtime": true
+}
+```
+- `selectionMode`: 可省略（默认使用当前全局策略配置），或显式指定 `"fixed"` / `"universe"`；
+- `strictLLM`: `true` 时仅运行已在 `.env` 开启有效 API Key 的真实大模型，跳过未启用模型。
+
+### 查询当前持仓 / ModelChat 决策日志
+```http
+GET /api/arena/positions?modelId=1
+GET /api/arena/decisions?modelId=1&action=buy&page=1&pageSize=30
+```
+
+---
+
+## 4. 历史回测与动态回放 API（`/api/backtest`）
+
+```http
+POST /api/backtest/run
+Content-Type: application/json
+```
+```json
+{
+  "modelIds": [1, 2, 3, 4, 5],
+  "initialCapital": 1000000
+}
+```
+返回逐日回放帧 `frames`（含基准与各模型当日资产/收益率/触发成交）及全区间汇总 `summary`。
+
+---
+
+## 5. 排行榜 API（`/api/leaderboard`）
+
+```http
+GET /api/leaderboard?period=total&sortBy=return&sortOrder=desc&riskProfile=all
+GET /api/leaderboard/top?limit=5&sortBy=sharpe&sortOrder=desc
+```
+- `period`: `total` | `3m` | `month` | `week`
+- `sortBy`: `return` | `alpha` | `sharpe` | `winRate` | `drawdown` | `trades`
+- 返回包含 `sparkline`（迷你净值序列）、`annualizedReturn`、`alpha`、`profitFactor`、`positionRatio`。
+
+---
+
+## 6. 参赛模型管理 API（`/api/models`）
+
+```http
+GET    /api/models?page=1&pageSize=50
+GET    /api/models/:id
+POST   /api/models
+PUT    /api/models/:id
+PATCH  /api/models/:id/toggle
+DELETE /api/models/:id
+```
+
+**创建参赛大模型示例（支持任意官方或自定义 Model ID）**：
+```json
+{
+  "name": "GPT-6.3 Astra",
+  "provider": "openai",
+  "modelName": "gpt-6.3-astra",
+  "color": "#db2777",
+  "description": "OpenAI 顶级旗舰模型（自动继承全局统一策略）"
 }
 ```
 
 ---
 
-### 2. 交易记录 API
+## 7. AI 提供商与在线实时诊股 API（`/api/ai`）
 
-#### 获取交易记录列表
 ```http
-GET /api/trades
+GET  /api/ai/providers
+GET  /api/ai/models
+POST /api/ai/init       { "modelId": 1 }
+POST /api/ai/analyze    { "modelId": 1, "stockCode": "600519", "preferLLM": true }
 ```
+`POST /api/ai/analyze` 会自动拉取该股最新实时价、近 25 日技术指标（MA5/MA20/RSI14）、模型账户持仓与当前全局统一策略 Prompt 输出结构化交易建议。
 
-**查询参数**:
-- `modelId`: 模型ID
-- `stockCode`: 股票代码
-- `action`: 操作类型（buy/sell）
-- `startDate`: 开始日期（YYYY-MM-DD）
-- `endDate`: 结束日期（YYYY-MM-DD）
-- `page`: 页码
-- `pageSize`: 每页数量
+---
 
-**示例**:
-```bash
-curl "http://localhost:3000/api/trades?modelId=1&startDate=2024-01-01&endDate=2024-12-31"
-```
+## 8. 行情、账户与交易明细 API
 
-#### 获取单笔交易详情
 ```http
-GET /api/trades/:id
-```
+GET  /api/markets/indices
+GET  /api/markets/stocks
+GET  /api/markets/benchmark?startDate=2026-08-01
+POST /api/markets/sync
 
-#### 创建交易记录
-```http
-POST /api/trades
-```
+GET  /api/accounts/:modelId/nav
+GET  /api/accounts/compare?modelIds=1,2,3
+GET  /api/accounts/:modelId/current
 
-**请求体**:
-```json
-{
-  "modelId": 1,
-  "stockCode": "000001",
-  "stockName": "平安银行",
-  "action": "buy",
-  "price": 12.50,
-  "volume": 100,
-  "date": "2024-01-15"
-}
-```
-
-#### 获取交易统计
-```http
-GET /api/trades/stats/:modelId
-```
-
-**响应**:
-```json
-{
-  "code": 0,
-  "data": {
-    "totalTrades": 150,
-    "buyTrades": 80,
-    "sellTrades": 70,
-    "totalPnL": "12500.50",
-    "winningTrades": 45,
-    "losingTrades": 25,
-    "winRate": "64.29%",
-    "averagePnL": "83.34"
-  },
-  "message": "success"
-}
+GET  /api/trades?modelId=1&stockCode=510300&action=sell&page=1&pageSize=20
+GET  /api/trades/stats/:modelId
 ```
 
 ---
 
-### 3. 账户数据 API
+## 9. 用户认证 API（`/api/auth`）
 
-#### 获取模型净值数据
 ```http
-GET /api/accounts/:modelId/nav
+POST /api/auth/register   { "username": "QuantUser", "email": "u@example.com", "password": "******" }
+POST /api/auth/login      { "account": "demo@alpha-arena.cn", "password": "demo123456" }
+GET  /api/auth/me         (Header: Authorization: Bearer <token>)
 ```
-
-**查询参数**:
-- `startDate`: 开始日期
-- `endDate`: 结束日期
-
-**示例**:
-```bash
-curl "http://localhost:3000/api/accounts/1/nav?startDate=2024-01-01&endDate=2024-12-31"
-```
-
-**响应**:
-```json
-{
-  "code": 0,
-  "data": {
-    "list": [
-      {
-        "date": "2024-01-01",
-        "nav": 1.0,
-        "navChange": 0,
-        "navChangePercent": 0,
-        "totalAssets": 1000000,
-        "cash": 500000,
-        "positions": 500000
-      }
-    ],
-    "stats": {
-      "initialNav": "1.0000",
-      "currentNav": "1.4520",
-      "totalReturn": "+45.20%",
-      "period": 180
-    }
-  },
-  "message": "success"
-}
-```
-
-#### 多模型净值对比
-```http
-GET /api/accounts/compare
-```
-
-**查询参数**:
-- `modelIds`: 模型ID列表（逗号分隔）
-- `startDate`: 开始日期
-- `endDate`: 结束日期
-
-**示例**:
-```bash
-curl "http://localhost:3000/api/accounts/compare?modelIds=1,2,3"
-```
-
-#### 获取账户当前状态
-```http
-GET /api/accounts/:modelId/current
-```
-
----
-
-### 4. 排行榜 API
-
-#### 获取排行榜
-```http
-GET /api/leaderboard
-```
-
-**查询参数**:
-- `sortBy`: 排序字段（return/sharpe/drawdown）
-- `sortOrder`: 排序顺序（asc/desc）
-- `period`: 时间周期（total/month/week）
-
-**示例**:
-```bash
-curl "http://localhost:3000/api/leaderboard?sortBy=return&sortOrder=desc"
-```
-
-**响应**:
-```json
-{
-  "code": 0,
-  "data": [
-    {
-      "modelId": 1,
-      "modelName": "GPT-4 量化策略",
-      "algorithm": "GPT-4",
-      "riskProfile": "aggressive",
-      "currentNav": "1.4520",
-      "totalReturn": "45.20",
-      "sharpeRatio": "2.50",
-      "maxDrawdown": "8.50",
-      "winRate": "68.50%",
-      "totalTrades": 150,
-      "startDate": "2024-01-01",
-      "endDate": "2024-12-31"
-    }
-  ],
-  "message": "success"
-}
-```
-
-#### 获取Top N模型
-```http
-GET /api/leaderboard/top
-```
-
-**查询参数**:
-- `limit`: 返回数量（默认 5）
-- `sortBy`: 排序字段（return/sharpe/drawdown）
-- `sortOrder`: 排序顺序（asc/desc）
-
-**示例**:
-```bash
-curl "http://localhost:3000/api/leaderboard/top?limit=3&sortBy=sharpe&sortOrder=desc"
-```
-
----
-
-### 5. 市场数据 API
-
-#### 获取指数数据
-```http
-GET /api/markets/indices
-```
-
-**响应**:
-```json
-{
-  "code": 0,
-  "data": {
-    "sh": {
-      "code": "000001",
-      "name": "上证指数",
-      "price": 3085.12,
-      "change": 12.34,
-      "changePercent": 0.4
-    },
-    "sz": {
-      "code": "399001",
-      "name": "深证成指",
-      "price": 11245.67,
-      "change": -23.45,
-      "changePercent": -0.21
-    },
-    "cyb": {
-      "code": "399006",
-      "name": "创业板指",
-      "price": 2267.89,
-      "change": 8.92,
-      "changePercent": 0.39
-    }
-  },
-  "message": "success"
-}
-```
-
-> 说明：开发环境该端点返回基于时间种子的模拟数据。
-
----
-
-## 错误处理
-
-### 错误响应格式
-```json
-{
-  "code": -1,
-  "message": "错误信息",
-  "error": "详细错误信息（开发环境）"
-}
-```
-
-### 常见错误码
-- `400`: 请求参数错误
-- `401`: 未授权
-- `404`: 资源不存在
-- `500`: 服务器错误
-
----
-
-## 使用示例
-
-### JavaScript/TypeScript
-
-```typescript
-import axios from 'axios';
-
-// 获取模型列表
-const response = await axios.get('http://localhost:3000/api/models', {
-  params: {
-    page: 1,
-    pageSize: 10
-  }
-});
-
-console.log(response.data);
-```
-
-### Python
-
-```python
-import requests
-
-# 获取模型列表
-response = requests.get('http://localhost:3000/api/models', params={
-    'page': 1,
-    'pageSize': 10
-})
-
-print(response.json())
-```
-
-### 使用示例 - React
-
-```typescript
-import { getModels } from './services/modelService';
-
-// 获取模型列表
-const fetchModels = async () => {
-  try {
-    const response = await getModels({ page: 1, pageSize: 10 });
-    console.log(response.data.list);
-  } catch (error) {
-    console.error('获取模型列表失败:', error);
-  }
-};
-```
-
----
-
-## 测试工具
-
-### Postman
-导入以下 JSON 配置：
-```json
-{
-  "info": {
-    "name": "Alpha Arena API"
-  },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:3000/api"
-    }
-  ]
-}
-```
-
-### cURL 示例
-```bash
-# 获取健康状态
-curl http://localhost:3000/health
-
-# 获取所有模型
-curl http://localhost:3000/api/models
-
-# 获取模型1的净值数据
-curl http://localhost:3000/api/accounts/1/nav
-
-# 获取排行榜
-curl http://localhost:3000/api/leaderboard?sortBy=return&sortOrder=desc
-```
-
----
-
-## 注意事项
-
-1. **开发环境**: 数据库为空时会自动生成种子数据
-2. **模拟数据**: 首次启动会自动生成180天历史数据
-3. **跨域**: 前端已配置 CORS
-4. **超时**: API 请求超时时间为 10 秒
-5. **分页**: 建议使用合理的 pageSize（默认 10，最大 100）
-
----
-
-## 更新日志
-
-- **v0.1.0** (2024-01): 初始版本，支持 MVP 功能
-
-

@@ -1,64 +1,21 @@
-# Tushare API 配置说明
+# 行情数据源说明（默认免费真实行情 + Tushare 可选配置）
 
-## 关于 Tushare
+## 1. 默认数据源：腾讯财经公开实时/历史行情（免积分、零配置）
 
-Tushare 是一个获取中国金融市场数据和财经数据的开源 Python 库。
+自 v1.1 起，[dataSource.ts](../../backend/src/services/dataSource.ts) 已默认接入免积分的腾讯财经公开 HTTP 行情接口，**无需任何 Token 或积分即可开箱获取真实 A 股与场内 ETF 数据**：
 
-## 安装选项
+- **实时四大指数**：上证指数（`000001.SH`）、深证成指（`399001.SZ`）、创业板指（`399006.SZ`）、沪深300（`000300.SH`），内存缓存 30 秒。
+- **A 股个股 + 场内 ETF 实时价**：每次盘中扫盘与 AI 决策前实时拉取最新成交价，自动识别沪/深/北交所及沪深 ETF 代码（`51/56/58` 自动映射 `.SH`，`15/16` 自动映射 `.SZ`，场内 ETF 免印花税）。
+- **真实 90 日前复权历史日线 K 线**：用于计算 MA5 / MA20 / RSI(14)、净值对比曲线与历史动态回放；在策略面板输入任意 6 位股票/ETF 代码时也会自动实时查价并补拉近 90 日 K 线。
 
-### 方案1：使用官方 Python 库（推荐）
+---
 
-Tushare 是 Python 库，需要在 Node.js 中使用：
+## 2. 可选备选源：Tushare Pro
 
-```bash
-# 安装 Tushare Python 包
-pip install tushare
+如果你拥有高积分 Tushare Pro 账号，仍可在 `backend/.env` 中配置 `TUSHARE_TOKEN` 作为历史日线备选源：
 
-# 或者使用 pythonexec 调用 Python 脚本
+```env
+TUSHARE_TOKEN=your-tushare-pro-token
 ```
 
-### 方案2：使用第三方 JavaScript 封装
-
-可以使用第三方封装的 Tushare JS 库：
-
-```bash
-npm install tushare-api
-```
-
-### 方案3：直接使用 API 接口
-
-不需要安装包，直接调用 Tushare REST API：
-
-```javascript
-// 示例：获取股票数据
-axios.get('http://api.tushare.pro', {
-  params: {
-    api_name: 'daily',
-    token: 'your-token',
-    params: {
-      ts_code: '000001.SZ',
-      trade_date: '20240101'
-    }
-  }
-});
-```
-
-## 配置说明
-
-1. 注册 Tushare 账号：https://tushare.pro/register
-2. 获取 API Token
-3. 在 `.env` 文件中配置：
-
-```
-TUSHARE_TOKEN=your_token_here
-```
-
-## MVP 阶段建议
-
-在 MVP 阶段，可以暂时**使用模拟数据**，不强制集成 Tushare。这样可以：
-- 快速开发功能
-- 不受数据源限制
-- 方便测试
-
-后续再集成真实数据源。
-
+> 说明：Tushare 免费/低积分账号通常没有 `index_daily` 指数接口权限，系统已自动优先走腾讯公开实时源，即使 Tushare 权限不足或未配置 Token 也不会影响任何功能。

@@ -1,382 +1,121 @@
-# Alpha Arena·A股版（AI量化竞技场）
+# Alpha Arena · A股版（AI 量化同策略竞技终端 v1.1）
 
-一个面向 A股市场 的 AI 模型实时对比与展示平台。
+一个面向 **中国 A 股与场内 ETF 市场** 的 AI 大模型实盘量化竞技与对比平台（灵感源自 [nof1.ai](https://nof1.ai/)）。
 
-平台通过统一的行情数据和模拟资金池，让不同的 AI 量化模型在同样的市场环境中进行虚拟实盘交易，并以图表和榜单的形式展示它们的收益、风险与交易逻辑。
-
-## 📋 目录
-
-- [产品定位](#产品定位)
-- [技术栈](#技术栈)
-- [项目结构](#项目结构)
-- [功能模块](#功能模块)
-- [开发计划](#开发计划)
-- [快速开始](#快速开始)
-
-## 🧭 产品定位
-
-这是一个仿制 [nof1.ai](https://nof1.ai/) 的AI量化竞技平台，专门针对A股市场定制化开发。
-
-### 目标用户
-
-- **量化策略开发者**：验证策略效果，展示模型实力
-- **投资机构/自媒体**：跟踪AI量化策略表现
-- **散户投资者**：对比不同AI模型表现，了解AI投资趋势
-- **平台运营方**：搭建AI模型生态
-
-## 🛠️ 技术栈
-
-### 前端
-- **React 18** + **TypeScript**
-- **Vite** - 构建工具
-- **Recharts** - 图表库
-- **Ant Design** - UI组件库
-- **Axios** - HTTP客户端
-- **Zustand** - 状态管理
-
-### 后端
-- **Node.js** + **Express**
-- **TypeScript**
-- **PostgreSQL** - 数据库
-- **Sequelize** - ORM
-- **node-cron** - 定时任务
-
-### 数据源
-- **Tushare Pro** - A股行情数据
-- **聚宽（JoinQuant）** - 备选数据源
-
-## 📁 项目结构
-
-```
-stockAnalysis/
-├── doc/                      # 项目文档和设计素材
-│   ├── README.md           # 产品需求文档
-│   └── image.png           # 设计参考图
-├── backend/                 # 后端服务
-│   ├── src/
-│   │   ├── controllers/    # 控制器
-│   │   ├── models/         # 数据模型
-│   │   ├── routes/         # 路由
-│   │   ├── services/       # 业务逻辑
-│   │   ├── utils/          # 工具函数
-│   │   └── config/         # 配置文件
-│   ├── package.json
-│   └── tsconfig.json
-├── frontend/               # 前端应用
-│   ├── src/
-│   │   ├── components/     # 组件
-│   │   ├── pages/         # 页面
-│   │   ├── stores/        # 状态管理
-│   │   ├── services/      # API服务
-│   │   └── utils/         # 工具函数
-│   ├── package.json
-│   └── vite.config.ts
-├── database/              # 数据库相关
-│   ├── migrations/        # 数据库迁移
-│   └── seeds/            # 种子数据
-└── README.md             # 项目说明文档
-```
-
-## 🎯 功能模块
-
-### 核心功能（MVP版本）
-
-1. **AI模型集成** ✨
-   - DeepSeek (硅基流动) - 深度分析能力
-   - Qwen (阿里云通义千问) - 智能决策
-   - AI驱动的股票分析和交易建议
-   - 可扩展的AI服务架构
-
-2. **模型收益曲线对比**
-   - 展示多个AI模型在A股市场的净值变化
-   - 支持时间区间切换（日线、周线、月线）
-   - 支持多模型叠加对比
-
-3. **交易明细日志**
-   - 每笔买卖及盈亏展示
-   - 支持按模型/时间/股票筛选
-   - AI决策建议记录
-   - 导出交易记录
-
-4. **模型排行榜**
-   - 按收益率、夏普比率等指标排序
-   - 展示最大回撤等风险指标
-   - AI模型效果对比
-
-5. **行情展示**
-   - 顶部展示主要指数（上证、深证、创业板）
-
-### 扩展功能（后续版本）
-
-- 模型详情页
-- 用户注册与模型上传
-- 回放功能
-- 策略信号订阅
-
-## 📅 开发计划
-
-### 📊 MVP版本进度概览
-
-**完成度：约 90%** 🎉
-
-| 模块 | 状态 | 完成度 | 说明 |
-|------|------|--------|------|
-| 项目结构 | ✅ | 100% | 前后端、数据库、文档结构完整 |
-| 数据库设计 | ✅ | 100% | 4个核心模型+关联关系+种子数据 |
-| 后端API | ✅ | 100% | 所有控制器、路由、服务已实现 |
-| AI服务集成 | ✅ | 95% | 阿里云百炼(DashScope)、硅基流动(SiliconFlow)已集成 |
-| 交易计算 | ✅ | 100% | 收益、风险指标计算完整 |
-| 前端页面 | ✅ | 100% | 首页、排行榜、详情页已实现 |
-| 前端数据集成 | ✅ | 100% | API连接、数据展示正常 |
-| 数据源集成 | ✅ | 95% | AI服务完成，Tushare已集成 |
-| 定时任务 | ✅ | 90% | 框架和逻辑已完成 |
-
-### 第一阶段：MVP版本（当前阶段）
-- [x] 项目结构搭建 ✅
-- [x] 数据库设计 ✅（已定义4个核心模型及关联关系）
-- [x] 后端API开发 ✅（已实现所有核心控制器和路由）
-- [x] 前端页面开发 ✅（已实现首页、排行榜、模型详情页）
-- [x] AI服务集成 ✅（已支持阿里云百炼和硅基流动）
-- [x] 交易计算服务 ✅（完整的收益、风险指标计算）
-- [x] 前端数据集成 ✅（已连接后端API并展示数据）
-- [x] 数据源集成 ✅（AI服务已集成，Tushare已集成）
-- [x] 定时任务开发 ✅（框架和逻辑已完成）
-
-### 第二阶段：功能完善
-- [ ] 用户系统
-- [ ] 模型上传功能
-- [ ] 详细分析页面
-
-### 第三阶段：高级功能
-- [ ] 回放功能
-- [ ] 信号订阅
-- [ ] 社区功能
-
-## 🚀 快速开始
-
-### 部署方式选择
-
-本项目支持两种部署方式：
-
-1. **🐳 Docker 一键部署（推荐）** - 适合生产环境和快速启动
-2. **💻 本地开发部署** - 适合开发和调试
-
-### 🐳 方式一：Docker 一键部署（推荐）
-
-#### 环境要求
-
-- ✅ Docker >= 20.10
-- ✅ Docker Compose >= 2.0
-
-#### 快速启动
-
-```bash
-# 1. 克隆项目
-git clone <your-repo-url>
-cd stockAnalysis
-
-# 2. 启动所有服务（生产环境）
-docker compose up -d
-
-# 3. 查看日志
-docker compose logs -f
-```
-
-#### 访问应用
-
-- 🌐 **前端**: http://localhost
-- 🔌 **后端 API**: http://localhost:3000
-- ❤️ **健康检查**: http://localhost:3000/health
-
-#### 数据持久化
-
-所有数据自动保存在 `./data/postgres/` 目录
-
-#### 详细文档
-
-📖 完整 Docker 部署指南: [Docker部署指南](docs/guide/DOCKER_DEPLOYMENT.md)
+**核心产品定位**：通过严格控制变量（全员共享同一套策略 Prompt、初始资金、交易规则与实时行情），只改变底层大模型，实时观察并量化对比不同 LLM 在相同策略下的决策分歧与真实收益差距。
 
 ---
 
-### 💻 方式二：本地开发部署
+## 核心特性
 
-#### 环境要求
+### 1. 同策略控制变量 & 双实时交易模式（股票 + 场内 ETF）
+- **全局统一策略（`ArenaStrategy`）**：全员共享同一份 `System Prompt`、初始资金（默认 `¥1,000,000`）、单标的仓位上限、最大持股数与止盈止损纪律，支持一键套用策略模板或自定义编辑，支持清零至 Day 0 全新开赛。
+- **模式一：`指定标的一致交易（fixed）`**：自由指定股票或场内 ETF（内置 18 只核心标的 + 支持输入任意 6 位代码实时查价并自动补齐 90 日 K 线），所有参赛模型对**完全相同的标的**实时研判买卖并撮合，纯粹对比择时与仓位能力。
+- **模式二：`给定范围自主选股（universe）`**：划定候选范围（全市场股票+ETF / 仅个股 / 仅场内 ETF / 科技 AI / 蓝筹稳健 / 自定义池），每轮将全范围实时行情与技术指标喂给各模型，由**模型自主选股并下单**，综合检验「选股 + 择时」收益差距。
+- **同策略多模型决策对比矩阵**：将最新一轮各模型对同一标的的买/卖/观望/未选中结果、信心度、目标价、决策来源与中文推理逻辑并排展示，直观呈现共识与多空分歧。
 
-- ✅ Node.js >= 18
-- ✅ PostgreSQL >= 14
-- ✅ npm 或 yarn
+### 2. 默认开启：盘中自动监听 + 前端可配置定时/异动双触发
+- **盘中实时行情监听（默认启动）**：精准识别北京时间 A 股交易时段（`09:30–11:30`、`13:00–15:00`），默认每 **30 秒** 自动拉取免费实时行情并更新持仓浮盈亏（不消耗 LLM Token）；盘后/周末自动休市待机，也支持在前端关闭「仅交易时段」随时实测。
+- **4 种前端热切换触发方式**（默认 `hybrid` 双触发）：
+  - **定时 + 异动双触发（默认）**：盘中定时周期触发（默认每 30 分钟，可选 `5/15/30/60/120 分钟`）+ 价格波动超阈值（默认 `±2.0%`）或可卖持仓触及止盈/止损线时立即唤醒触发（内置防抖冷却，默认 10 分钟）；
+  - **仅定时触发** / **仅异动触发（最省 Token）** / **仅监听行情（AI 手动触发）**。
+- **SSE 实时推送（`/api/monitor/stream`）**：行情刷新、异动告警与自动回合完成即时推送前端免刷新更新。
+- **收盘自动结算**：每个交易日 `15:10` 自动同步收盘日线，`15:30` 全量盯市结算当日净值。
 
-#### 安装状态
+### 3. 免积分真实 A 股 & 场内 ETF 行情 + 真实撮合规则
+- 默认接入腾讯财经免积分公开接口，实时获取四大指数（上证、深证、创业板、沪深300）、A 股个股与场内 ETF 最新价及近 90 日前复权日线 K 线；同时兼容 Tushare Pro 作为可选源。
+- 严格遵守 A 股与场内 ETF 实盘规则：**T+1 锁仓解锁**、**100 股/份整数手**、双边万 2.5 佣金（最低 ¥5）、股票卖出万 5 印花税（**场内 ETF 免征印花税**），并与 `上证指数 Buy & Hold` 实时对比超额 Alpha、年化夏普比率、最大回撤、平仓胜率与盈亏比。
 
-✅ **所有依赖已安装完成！**
+### 4. 多 LLM 统一接入（2026-12 最新模型清单 + 自由手动输入）
+- 统一采用 OpenAI 兼容协议接入 **硅基流动（SiliconFlow）**、**阿里云百炼（DashScope）**、**DeepSeek 官方**、**OpenAI / Claude / OpenRouter / Ollama 兼容网关**、**Google Gemini**。
+- 内置 2026 年 12 月最新官方旗舰模型清单（`DeepSeek-V4-Pro`、`DeepSeek-V4.1-Flash`、`qwen4-max`、`qwen3.7-plus`、`gpt-6.3-astra`、`claude-opus-5-5`、`gemini-4-carbon`、`gemini-4-neon` 等），前端支持**下拉点选 + 自由手动输入任意 Model ID**。
+- 支持「仅跑真实 LLM」开关与本地零 Token 演示回退模式，页面清晰标识每条决策来源（`LLM` vs `演示`）。
 
-- 后端依赖已安装
-- 前端依赖已安装
-- 项目结构已搭建
+---
 
-#### 配置环境
+## 技术栈
 
-**重要：创建 PostgreSQL 数据库**
-```sql
-CREATE DATABASE alpha_arena;
-```
+- **前端**：React 18 + TypeScript + Vite + Ant Design 5 + Recharts + Zustand + Axios + EventSource (SSE)
+- **后端**：Node.js + Express + TypeScript + Sequelize（支持 **PostgreSQL** 与零配置本地开发 **SQLite**）+ node-cron + Winston + JWT + bcryptjs
+- **数据源**：腾讯财经免积分实时/历史行情接口（主源）+ Tushare Pro（可选备选）
 
-**配置数据库连接**
+---
 
-1. 创建 `.env` 文件：
-```bash
-# Windows
+## 快速开始
+
+### 方式一：本地零配置秒启（SQLite 开发模式，推荐快速体验）
+
+```powershell
+# 1. 安装依赖
+npm run install:all
+
+# 2. 复制环境变量（无需修改即可零 Token 启动体验）
+Copy-Item backend\env.example backend\.env
+
+# 3. 编译并启动后端（使用内置 SQLite，无需先安装配置 PostgreSQL）
 cd backend
-copy env.example .env
-
-# 或使用 PowerShell
-Copy-Item env.example .env
+npm run build
+$env:DB_DIALECT='sqlite'; node dist/index.js
 ```
 
-2. 编辑 `backend/.env`，设置您的数据库密码：
-```env
-DB_PASSWORD=您的密码
-```
+新开一个终端启动前端：
 
-#### 启动项目
-
-**方法1：一键启动（推荐）**
-```bash
-npm run dev
-```
-
-**方法2：分别启动**
-```bash
-# 启动后端（端口 3000）
-npm run dev:backend
-
-# 启动前端（端口 5173）
+```powershell
 npm run dev:frontend
 ```
 
-#### 访问应用
+### 方式二：PostgreSQL 本地开发
 
-- 🌐 **前端**: http://localhost:5173
-- 🔌 **后端 API**: http://localhost:3000
-- ❤️ **健康检查**: http://localhost:3000/health
+确保 PostgreSQL 已创建 `alpha_arena` 数据库并在 `backend/.env` 中配置好 `DB_PASSWORD`（`DB_DIALECT=postgres`），然后一键启动：
 
-📖 **详细启动指南**: 查看 [START.md](docs/guide/START.md) 或 `快速启动.txt`
+```powershell
+npm run dev
+```
 
-## 📝 开发规范
+### 方式三：Docker 一键部署
 
-### Git提交规范
+```bash
+Copy-Item env.docker.example .env
+docker compose up -d --build
+```
 
-本项目遵循 [约定式提交规范](https://www.conventionalcommits.org/zh-hans/v1.0.0-beta.4/)
+### 访问入口
 
-示例：
-- `feat: 添加模型排行榜功能`
-- `fix: 修复收益计算错误`
-- `docs: 更新API文档`
-- `refactor: 重构数据获取逻辑`
-
-### 代码注释
-
-- 所有函数必须有清晰的注释说明
-- 复杂逻辑需要有详细的行内注释
-- 使用 JSDoc 规范注释
-
-### 文档更新
-
-- 开发新功能时同步更新相关文档
-- API变更需要更新接口文档
-- 数据库变更需要在 migrations 中记录
-
-## 🤝 贡献指南
-
-1. Fork 本项目
-2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'feat: Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-## 📄 许可证
-
-本项目仅供学习和研究使用。
-
-## 📚 文档
-
-所有文档已整理到 `docs/` 目录，访问 [文档中心](docs/README.md) 查看完整文档索引。
-
-📖 **项目结构说明**: 查看 [项目结构说明.md](项目结构说明.md) 了解为什么不使用 monorepo。
-
-💡 **提示**: 看到根目录下的 `文档整理说明.md` 了解文档整理情况。
-
-### 快速访问
-
-- 📖 [文档中心](docs/README.md) - 完整的文档索引
-- 🐳 [Docker部署指南](docs/guide/DOCKER_DEPLOYMENT.md) - 🚀 一键部署（推荐）
-- 🚀 [快速启动指南](docs/guide/快速启动.txt) - 中文快速指南
-- 🤖 [AI配置快速开始](docs/ai/AI配置快速开始.md) - AI模型3步配置
-- 💻 [开发指南](docs/guide/DEVELOPMENT.md) - 参与开发
-- 🚀 [部署指南](docs/guide/DEPLOYMENT.md) - 生产环境部署
-- 🔌 [API文档](docs/api/API使用示例.md) - API使用示例
-- 📊 [项目状态](docs/project/PROJECT_STATUS.md) - 项目开发状态
-- 📋 [产品需求](docs/requirements/README.md) - 原始产品需求
-
-## ⚠️ 注意事项
-
-1. **数据库配置**：需要先安装和配置 PostgreSQL 数据库
-2. **数据源**：需要配置 Tushare API Token（可选）
-3. **开发环境**：建议使用 Node.js 18 或更高版本
-
-## 🐛 已知问题与待优化项
-
-### 待优化功能
-- [ ] 用户认证功能（非MVP必需功能）
-- [ ] 单元测试覆盖率
-- [ ] 数据缓存机制
-- [ ] API限流和防抖
-
-### 已完成但可优化
-- [✅] 数据源集成（AI服务已完成，Tushare已集成）
-- [✅] 定时任务（已实现行情数据同步和收益计算）
-- [✅] 交易逻辑（模拟交易完整实现）
-- [✅] 前后端数据对接（已正常工作）
-
-## 📧 联系方式
-
-如有问题或建议，欢迎提交 Issue。
+- **前端终端**：http://localhost:5173（Docker 部署为 http://localhost ）
+- **后端 API**：http://localhost:3000/api
+- **健康检查**：http://localhost:3000/health
+- **内置演示账号**：`demo@alpha-arena.cn` / `demo123456`
 
 ---
 
-**注意**：本项目仍在积极开发中，部分功能可能不稳定。
+## 核心 API 速览
+
+| 模块 | 接口 | 说明 |
+|------|------|------|
+| 统一策略 | `GET / PUT /api/strategy` | 读取与热更新统一策略、双模式、股票/ETF 池及盘中监听频率 |
+| 标的查询 | `POST /api/strategy/lookup-symbol` | 实时查询任意 6 位股票/ETF 现价并补齐 90 日真实 K 线 |
+| 重置开赛 | `POST /api/strategy/reset-arena` | 清零至 Day 0 纯实盘开赛，或按当前策略重跑 90 日真实 K 线 |
+| 盘中监听 | `GET /api/monitor/status` / `GET /api/monitor/stream` | 监听状态、SSE 实时推送、`POST /toggle` 启停、`POST /poll-now` 立即扫盘 |
+| 实盘竞技 | `GET /api/arena/overview` / `POST /api/arena/run-round` | 首页聚合数据（含多模型决策对比矩阵）与手动触发一轮实时研判 |
+| 历史回放 | `POST /api/backtest/run` | 基于历史 K 线高速回测并返回帧级回放数据 |
+| 排行榜 | `GET /api/leaderboard` / `/top` | 多周期/风控排序、Sparkline 走势、Alpha、夏普、回撤与盈亏比 |
+| 模型管理 | `GET / POST / PUT / PATCH / DELETE /api/models` | 参赛 LLM 增删改与参战开关 |
+| AI 服务 | `GET /api/ai/providers` / `POST /api/ai/analyze` | 提供商就绪状态查询与单标的 AI 实时诊股 |
+| 市场行情 | `GET /api/markets/indices` / `/stocks` / `/benchmark` | 实时指数、股票/ETF 池行情与上证基准曲线 |
+| 用户认证 | `POST /api/auth/register` / `/login` / `GET /me` | JWT 注册登录与身份校验 |
 
 ---
 
-## 📈 最新更新（2024年1月）
+## 更多文档
 
-### 进度确认与更新（最新）
-- ✅ 完成Tushare数据源集成
-- ✅ 完成定时任务逻辑实现
-- ✅ 更新开发计划完成状态（约90%完成度）
-- ✅ 安装axios依赖，实现数据源服务
-- ✅ 实现行情数据同步和收益计算定时任务
+- [文档中心索引](docs/README.md)
+- [启动指南（SQLite / PostgreSQL）](docs/guide/START.md) & [Docker 部署指南](docs/guide/DOCKER_DEPLOYMENT.md)
+- [API 完整使用示例](docs/api/API使用示例.md)
+- [AI 模型配置完整指南](docs/ai/AI模型配置完整指南.md)
+- [行情数据源说明](docs/guide/TUSHARE_SETUP.md)
+- [数据库表结构说明](database/README.md)
+- [项目当前状态](docs/project/PROJECT_STATUS.md)
 
-### 已完成的核心功能
-1. **完整的数据库设计** - 4个核心模型（Model, Trade, Account, Market）+ 关联关系
-2. **完善的后端API** - 所有控制器和路由已实现，包括：
-   - 模型管理（ModelController）
-   - 交易记录（TradeController）
-   - 账户数据（AccountController）
-   - 排行榜（LeaderboardController）
-   - AI服务集成（支持阿里云百炼和硅基流动）
-3. **完整的前端页面** - 首页、排行榜、模型详情页
-4. **AI服务集成** - 支持多个AI提供商，可扩展架构
-5. **交易计算服务** - 收益、风险指标（夏普比率、最大回撤等）完整实现
-6. **Tushare数据源集成** - 实时获取A股市场行情数据
-7. **定时任务系统** - 自动同步行情数据、计算收益、更新排行榜
+## 许可证
 
-### 最新完成功能
-1. **Tushare数据源集成** ✅ - 已实现股票数据、指数数据获取
-2. **定时任务实现** ✅ - 每日行情数据同步、收益计算、排行榜更新
-3. **数据同步服务** ✅ - 自动同步市场数据并保存到数据库
-
-### 待完善功能
-1. **用户系统** - 非MVP必需功能，后续版本实现
-2. **真实交易模拟** - 实时交易逻辑优化
-3. **性能优化** - 数据库查询优化、缓存机制
+MIT — 仅供量化研究与 AI 模型评测交流使用，不构成任何投资建议。

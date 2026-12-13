@@ -1,359 +1,73 @@
-# AI模型配置完整指南
+# AI 模型配置完整指南（v1.1 · 2026-12）
 
-本文档说明如何完全自定义配置AI模型。
-
----
-
-## 📋 配置架构
-
-```
-提供商 (Provider)
-    ↓
-    配置环境变量
-    ├── API密钥
-    ├── API地址  
-    └── 模型列表（可自定义）
-        ↓
-    模型1: model1
-    模型2: model2
-    模型3: model3
-```
+本文档汇总 Alpha Arena · A股版的多 LLM 接入配置（3 步快速开始 + 2026 年 12 月最新官方 Model ID 清单 + 双交易模式协议 + 懒加载机制）。
 
 ---
 
-## ⚙️ 完整配置示例
+## 一、3 步快速开启真实大模型对比
 
-### 1. 基础配置
-
-编辑 `backend/.env`：
+### 1. 编辑 `backend/.env`
+只开启你希望参与实盘对比的提供商（均采用统一 OpenAI 兼容协议）：
 
 ```env
-# ========== 硅基流动配置 ==========
-# 是否启用
+# 硅基流动 (SiliconFlow)
 SILICONFLOW_ENABLED=true
-
-# API密钥（必需）
-SILICONFLOW_API_KEY=sk-xxxxxxxxxxxxx
-
-# API地址（可选，使用默认值）
+SILICONFLOW_API_KEY=sk-xxxx
 SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+SILICONFLOW_MODELS=deepseek-ai/DeepSeek-V4-Pro,deepseek-ai/DeepSeek-V4.1-Flash,Qwen/Qwen3.8-27B,zai-org/GLM-5.3,Moonshot AI/Kimi-K3.1-Pro
 
-# 支持的模型列表（可自定义）
-# 支持多个模型，用逗号分隔
-# 不配置则使用默认模型
-SILICONFLOW_MODELS=deepseek-chat,deepseek-coder,deepseek-reasoner
-
-# ========== 阿里云配置 ==========
-# 是否启用
-DASHSCOPE_ENABLED=true
-
-# API密钥（必需）
-DASHSCOPE_API_KEY=sk-xxxxxxxxxxxxx
-
-# API地址（可选）
-DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-
-# 支持的模型列表（可自定义）
-DASHSCOPE_MODELS=qwen-turbo,qwen-plus,qwen-max
-```
-
----
-
-## 🎯 配置场景
-
-### 场景1：使用默认模型
-
-只配置提供商，使用默认模型：
-
-```env
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=your-key
-# 不配置 MODELS，使用默认: deepseek-chat, deepseek-coder
-```
-
-**默认模型**:
-- SiliconFlow: `deepseek-chat`, `deepseek-coder`
-- DashScope: `qwen-turbo`, `qwen-plus`, `qwen-max`
-
-### 场景2：自定义模型
-
-配置自己的模型列表：
-
-```env
-# 只使用特定的模型
-SILICONFLOW_MODELS=deepseek-chat
-```
-
-### 场景3：添加新模型
-
-```env
-# 使用自定义的模型名称
-SILICONFLOW_MODELS=deepseek-chat,deepseek-reasoner,custom-model
-DASHSCOPE_MODELS=qwen-turbo,custom-qwen
-```
-
----
-
-## 📝 数据库模型配置
-
-模型通过数据库的 `algorithm` 字段关联，格式：
-
-```
-provider:modelName
-```
-
-### 示例
-
-```sql
--- 使用硅基流动的 deepseek-chat
-UPDATE models SET algorithm = 'siliconflow:deepseek-chat' WHERE id = 1;
-
--- 使用阿里云的 qwen-turbo
-UPDATE models SET algorithm = 'dashscope:qwen-turbo' WHERE id = 2;
-
--- 使用自定义模型
-UPDATE models SET algorithm = 'siliconflow:custom-model' WHERE id = 3;
-```
-
----
-
-## 🚀 使用流程
-
-### 步骤1：配置环境变量
-
-```env
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=your-key
-SILICONFLOW_MODELS=deepseek-chat  # 可选
-```
-
-### 步骤2：创建模型
-
-```bash
-curl -X POST http://localhost:3000/api/models \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "DeepSeek策略",
-    "algorithm": "siliconflow:deepseek-chat",
-    "riskProfile": "moderate"
-  }'
-```
-
-### 步骤3：初始化AI服务
-
-```bash
-# 自动从模型配置读取
-curl -X POST http://localhost:3000/api/ai/init \
-  -d '{"modelId": 1}'
-
-# 或手动指定
-curl -X POST http://localhost:3000/api/ai/init \
-  -d '{
-    "modelId": 1,
-    "provider": "siliconflow",
-    "modelName": "deepseek-chat"
-  }'
-```
-
-### 步骤4：分析股票
-
-```bash
-curl -X POST http://localhost:3000/api/ai/analyze \
-  -d '{
-    "modelId": 1,
-    "stockCode": "000001",
-    "stockName": "平安银行",
-    "currentPrice": 12.50
-  }'
-```
-
----
-
-## 🔧 查询可用模型
-
-### 获取提供商配置
-
-```bash
-curl http://localhost:3000/api/ai/providers
-```
-
-**响应**:
-```json
-{
-  "code": 0,
-  "data": [
-    {
-      "name": "siliconflow",
-      "displayName": "硅基流动",
-      "models": ["deepseek-chat", "deepseek-coder"],
-      "enabled": true
-    },
-    {
-      "name": "dashscope",
-      "displayName": "阿里云百炼模型服务",
-      "models": ["qwen-turbo", "qwen-plus"],
-      "enabled": true
-    }
-  ]
-}
-```
-
-### 获取所有可用模型
-
-```bash
-curl http://localhost:3000/api/ai/models
-```
-
-**响应**:
-```json
-{
-  "code": 0,
-  "data": [
-    {
-      "provider": "siliconflow",
-      "modelName": "deepseek-chat",
-      "displayName": "DeepSeek Chat",
-      "enabled": true
-    },
-    {
-      "provider": "dashscope",
-      "modelName": "qwen-turbo",
-      "displayName": "通义千问 Turbo",
-      "enabled": true
-    }
-  ]
-}
-```
-
----
-
-## 💡 最佳实践
-
-### 1. 模型命名规范
-
-```env
-# 推荐：清晰的模型名称
-SILICONFLOW_MODELS=deepseek-chat,deepseek-coder
-
-# 不推荐：混乱的命名
-SILICONFLOW_MODELS=model1,model2,xyz
-```
-
-### 2. 分别配置测试和生产环境
-
-**开发环境** (`backend/.env.development`):
-```env
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=dev-key
-SILICONFLOW_MODELS=deepseek-chat  # 使用简单模型
-```
-
-**生产环境** (`backend/.env.production`):
-```env
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=prod-key
-SILICONFLOW_MODELS=deepseek-chat,deepseek-coder  # 使用完整模型列表
-```
-
-### 3. 配置验证
-
-创建配置后，验证是否生效：
-
-```bash
-# 查看配置
-curl http://localhost:3000/api/ai/providers
-
-# 测试模型
-curl -X POST http://localhost:3000/api/ai/analyze \
-  -d '{
-    "modelId": 1,
-    "stockCode": "test",
-    "stockName": "测试",
-    "currentPrice": 10.0
-  }'
-```
-
----
-
-## 🔍 配置示例
-
-### 示例1：只使用DeepSeek
-
-```env
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=sk-xxxx
-SILICONFLOW_MODELS=deepseek-chat
-
-DASHSCOPE_ENABLED=false
-```
-
-### 示例2：使用多个模型
-
-```env
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=sk-xxxx
-SILICONFLOW_MODELS=deepseek-chat,deepseek-coder,deepseek-reasoner
-
+# 阿里云百炼 (DashScope 兼容模式)
 DASHSCOPE_ENABLED=true
 DASHSCOPE_API_KEY=sk-yyyy
-DASHSCOPE_MODELS=qwen-turbo,qwen-max
+DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+DASHSCOPE_MODELS=qwen4-max,qwen3.7-plus,qwen3.8-flash,deepseek-v4-pro,glm-5.4
+
+# DeepSeek 官方 / OpenAI & Claude 兼容网关 / Google Gemini（按需开启）
+# DEEPSEEK_ENABLED=true / OPENAI_ENABLED=true / GEMINI_ENABLED=true
 ```
 
-### 示例3：测试环境配置
+### 2. 在「模型广场」核对状态并增删选手
+重启后端后访问 `http://localhost:5173/models`（或 `GET /api/ai/providers`）：
+- **真实 API 就绪（绿色）**：开关为 `true` 且 Key 有效；
+- **已填 Key · 未启用（橙色）**：Key 已填但 `*_ENABLED=false`（不消耗外部 Token）；
+- 点击 **「添加参赛大模型」** 时，Model ID 输入框支持**下拉点选推荐模型 + 自由手动输入任意自定义模型 ID**（如 OpenRouter 路由名或本地 Ollama 模型名）。
 
-```env
-# 只启用一个提供商
-SILICONFLOW_ENABLED=true
-SILICONFLOW_API_KEY=test-key
-
-# 只使用一个模型
-SILICONFLOW_MODELS=deepseek-chat
-
-# 其他提供商禁用
-DASHSCOPE_ENABLED=false
-```
+### 3. 配置统一策略并清零开赛
+在首页点击 **「配置策略 / 标的」**，选好模式一（指定股票/ETF）或模式二（给定范围自主选股）、确认共享 `System Prompt` 与盘中监听频率，点击 **「清零至 Day0 重新开赛」**，并开启 **「仅跑真实 LLM」** 开关，即可开始纯粹的真实大模型同策略实盘对比。
 
 ---
 
-## ⚠️ 注意事项
+## 二、支持提供商与 2026-12 最新 Model ID
 
-1. **模型名称必须准确**：配置的模型名称必须与API提供商支持的模型名称一致
-2. **API密钥安全**：不要将 `.env` 文件提交到仓库
-3. **模型列表验证**：启动服务时会验证模型是否可用
-4. **大小写敏感**：模型名称区分大小写
+后端通过 [OpenAICompatibleProvider.ts](../../backend/src/services/ai/providers/OpenAICompatibleProvider.ts) 统一对接（`POST ${BASE_URL}/chat/completions`，30 秒超时，JSON + 正则双重解析）：
 
----
-
-## 🔄 更新配置
-
-### 修改模型列表
-
-```bash
-# 1. 更新 .env 文件
-SILICONFLOW_MODELS=new-model-name
-
-# 2. 重启服务
-npm run dev
-
-# 3. 验证配置
-curl http://localhost:3000/api/ai/models
-```
-
-### 热重载配置
-
-配置更改后需要重启服务才能生效。
+| 提供商 (`provider`) | 默认 `BASE_URL` | 2026-12 推荐 Model ID |
+|--------------------|----------------|----------------------|
+| `siliconflow`（硅基流动） | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V4-Pro`, `deepseek-ai/DeepSeek-V4.1-Flash`, `Qwen/Qwen3.8-27B`, `Qwen/Qwen3.5-35B-A3B`, `zai-org/GLM-5.3`, `Moonshot AI/Kimi-K3.1-Pro`, `MiniMaxAI/MiniMax-M3.1-Flash` |
+| `dashscope`（阿里云百炼） | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, `qwen3.6-flash`, `deepseek-v4-pro`, `deepseek-v4-flash`, `glm-5.4`, `kimi-k3.1-pro` |
+| `deepseek`（DeepSeek 官方） | `https://api.deepseek.com/v1` | `deepseek-v4-pro`, `deepseek-flash` |
+| `openai`（OpenAI / Claude / 兼容网关） | `https://api.openai.com/v1`（可改 OpenRouter/OneAPI/Ollama） | `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`, `claude-haiku-5-5` |
+| `gemini`（Google Gemini） | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-argon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` |
+| `quant`（内置量化基线） | `local://quant-engine` | `balanced-factor`, `momentum-alpha`, `value-defensive` |
 
 ---
 
-## 📊 配置优先级
+## 三、双模式实时决策协议
 
-1. **环境变量** - 最高优先级
-2. **默认配置** - 如果环境变量未配置
-3. **硬编码** - 最后备用
+所有参赛模型共享同一份 `ArenaStrategy.systemPrompt` 与统一风控约束：
+
+- **模式一：`fixed`（指定标的一致交易）**：调用 `analyze(request)`，向每个模型发送相同标的的实时价格、1/5/20 日涨跌幅、MA5/MA20、RSI(14) 与当前持仓（含 T+1 可卖股数），要求返回：
+  ```json
+  {"action":"buy|sell|hold","confidence":82,"expectedPrice":1660.0,"suggestedWeight":0.25,"reasoning":"中文分析逻辑"}
+  ```
+- **模式二：`universe`（给定范围自主选股）**：调用 `analyzeUniverse(request)`，单次请求将候选范围内所有股票/ETF 的实时行情指标表与账户持仓输入模型，由模型自主挑选买入/卖出/观察标的：
+  ```json
+  {"marketView":"盘面判断","decisions":[{"stockCode":"510300","action":"buy","confidence":79,"expectedPrice":4.35,"suggestedWeight":0.25,"reasoning":"选股与交易理由"}]}
+  ```
 
 ---
 
-**更多信息**:
-- [AIConfig指南.md](AIConfig指南.md) - 基础配置
-- [AI集成说明.md](AI集成说明.md) - 集成说明
+## 四、配置机制与回退说明
 
+- **懒加载与零 Key 泄露**：[aiProviders.ts](../../backend/src/config/aiProviders.ts) 每次动态读取 `process.env`，自动过滤占位 Key，并将 `.env` 自定义模型与内置推荐清单合并；`/api/ai/providers` 仅暴露就绪状态，不返回任何密钥。
+- **严格 LLM 模式 vs 本地演示回退**：开启 `strictLLM` 时未配置 Key 的模型会被跳过；未开启时则透明回退至 [QuantFallbackEngine.ts](../../backend/src/services/ai/QuantFallbackEngine.ts)，页面明确标示 `LLM` 与 `演示`。
