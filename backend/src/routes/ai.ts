@@ -8,88 +8,53 @@ import logger from '../utils/logger';
 const router = Router();
 
 /**
- * 初始化AI服务
+ * 初始化/测试单个模型的 AI 服务连通性
  * POST /api/ai/init
  */
 router.post('/init', async (req: Request, res: Response) => {
   try {
-    const { modelId, provider, modelName } = req.body;
-
+    const { modelId, provider, modelName } = req.body || {};
     if (!modelId) {
-      return res.status(400).json({
-        code: -1,
-        message: '缺少必要参数：modelId'
-      });
+      return res.status(400).json({ code: -1, message: '缺少必要参数：modelId' });
     }
 
-    // 验证模型存在
     const model = await AIModel.findByPk(modelId);
     if (!model) {
-      return res.status(404).json({
-        code: -1,
-        message: '模型不存在'
-      });
+      return res.status(404).json({ code: -1, message: '模型不存在' });
     }
 
-    // 初始化AI服务
-    const success = await AIModelController.initializeModel(modelId, provider, modelName);
-
-    if (success) {
-      res.json({
-        code: 0,
-        message: 'AI服务初始化成功',
-        data: { modelId, provider, modelName }
-      });
-    } else {
-      res.status(500).json({
-        code: -1,
-        message: 'AI服务初始化失败'
-      });
-    }
-  } catch (error) {
-    logger.error('AI服务初始化失败:', error);
-    res.status(500).json({
-      code: -1,
-      message: 'AI服务初始化失败',
-      error: error instanceof Error ? error.message : 'Unknown error'
+    const success = await AIModelController.initializeModel(Number(modelId), provider, modelName);
+    res.json({
+      code: success ? 0 : -1,
+      message: success ? 'AI 服务连通性验证通过' : '远端 AI 服务未启用或校验未通过（运行时将自动使用内置量化引擎）',
+      data: { modelId: Number(modelId), connected: success }
     });
+  } catch (error) {
+    logger.error('AI 服务初始化失败:', error);
+    res.status(500).json({ code: -1, message: 'AI 服务初始化失败' });
   }
 });
 
 /**
- * 分析股票
+ * 实时 AI 诊股分析（自动补充历史行情指标与当前持仓上下文）
  * POST /api/ai/analyze
  */
 router.post('/analyze', async (req: Request, res: Response) => {
   try {
-    const { modelId, stockCode, stockName, currentPrice } = req.body;
-
-    if (!modelId || !stockCode || !stockName || !currentPrice) {
-      return res.status(400).json({
-        code: -1,
-        message: '缺少必要参数'
-      });
+    const { modelId, stockCode, stockName, currentPrice, preferLLM = true } = req.body || {};
+    if (!modelId || !stockCode) {
+      return res.status(400).json({ code: -1, message: '缺少必要参数：modelId 和 stockCode' });
     }
 
     const result = await AIModelController.analyzeStock(
-      modelId,
-      stockCode,
-      stockName,
-      parseFloat(currentPrice)
+      Number(modelId),
+      String(stockCode).trim(),
+      stockName ? String(stockName).trim() : undefined,
+      currentPrice ? parseFloat(String(currentPrice)) : undefined,
+      Boolean(preferLLM)
     );
 
-    if (result) {
-      res.json({
-        code: 0,
-        data: result,
-        message: 'success'
-      });
-    } else {
-      res.status(500).json({
-        code: -1,
-        message: '分析失败'
-      });
-    }
+    res.json({ code: 0, data: result, message: 'success' });
   } catch (error) {
     logger.error('股票分析失败:', error);
     res.status(500).json({
@@ -101,53 +66,43 @@ router.post('/analyze', async (req: Request, res: Response) => {
 });
 
 /**
- * 获取可用的AI模型列表
+ * 获取可用模型清单（含提供商配置状态）
  * GET /api/ai/models
  */
-router.get('/models', async (req: Request, res: Response) => {
+router.get('/models', async (_req: Request, res: Response) => {
   try {
-    const models = getAvailableModels();
-
-    res.json({
-      code: 0,
-      data: models,
-      message: 'success'
-    });
+    res.json({ code: 0, data: getAvailableModels(), message: 'success' });
   } catch (error) {
-    logger.error('获取AI模型列表失败:', error);
-    res.status(500).json({
-      code: -1,
-      message: '获取AI模型列表失败'
-    });
+    logger.error('获取 AI 模型列表失败:', error);
+    res.status(500).json({ code: -1, message: '获取 AI 模型列表失败' });
   }
 });
 
 /**
- * 获取可用的提供商列表
+ * 获取所有提供商及其配置健康状态（不暴露 API Key）
  * GET /api/ai/providers
  */
-router.get('/providers', async (req: Request, res: Response) => {
+router.get('/providers', async (_req: Request, res: Response) => {
   try {
     const providers = ProviderFactory.getAvailableProviders();
-
     res.json({
       code: 0,
-      data: providers.map(p => ({
+      data: providers.map((p) => ({
         name: p.name,
         displayName: p.displayName,
+        baseUrl: p.baseUrl,
         models: p.models,
-        enabled: p.enabled
+        enabled: p.enabled,
+        configured: p.configured,
+        requiresKey: p.requiresKey,
+        ready: p.enabled && p.configured
       })),
       message: 'success'
     });
   } catch (error) {
     logger.error('获取提供商列表失败:', error);
-    res.status(500).json({
-      code: -1,
-      message: '获取提供商列表失败'
-    });
+    res.status(500).json({ code: -1, message: '获取提供商列表失败' });
   }
 });
 
 export default router;
-

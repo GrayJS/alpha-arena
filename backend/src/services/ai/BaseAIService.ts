@@ -1,9 +1,17 @@
 /**
- * AI服务封装类
- * 统一管理模型服务
+ * AI 服务封装类
+ * 统一路由多模型提供商，支持模式一（单标的一致研判）与模式二（给定范围自主选股），
+ * 并支持严格真实 LLM 模式（strictLLM=true）与本地零 Token 演示回退模式（strictLLM=false）。
  */
-import { BaseProvider, AIRequest, AIResponse } from './providers/BaseProvider';
+import {
+  BaseProvider,
+  AIRequest,
+  AIResponse,
+  UniverseAIRequest,
+  UniverseAIResponse
+} from './providers/BaseProvider';
 import { ProviderFactory } from './ProviderFactory';
+import { QuantFallbackEngine } from './QuantFallbackEngine';
 import AIModel from '../../models/Model';
 import logger from '../../utils/logger';
 
@@ -16,106 +24,146 @@ export class AIService {
   private providers: Map<number, BaseProvider> = new Map();
   private modelConfigs: Map<number, AIModelConfig> = new Map();
 
-  /**
-   * 为模型初始化AI服务
-   */
-  async initializeModel(modelId: number, config?: AIModelConfig): Promise<boolean> {
+  resolveModelConfig(model: AIModel): AIModelConfig {
+    if (model.provider && model.modelName) {
+      return { provider: model.provider, modelName: model.modelName };
+    }
+    const parts = (model.algorithm || '').split(':');
+    if (parts.length >= 2) {
+      return { provider: parts[0], modelName: parts.slice(1).join(':') };
+    }
+    return { provider: 'quant', modelName: 'balanced-factor' };
+  }
+
+  async initializeModel(
+    modelId: number,
+    config?: AIModelConfig,
+    validateRemote: boolean = false
+  ): Promise<boolean> {
     try {
-      // 如果没有提供配置，从数据库读取模型信息
-      if (!config) {
+      let resolvedConfig = config;
+      if (!resolvedConfig) {
         const model = await AIModel.findByPk(modelId);
-        if (!model) {
-          logger.error(`模型不存在: ${modelId}`);
-          return false;
-        }
-
-        // 从模型算法的字段中读取提供商和模型信息
-        // 格式: "provider:modelName" 例如 "siliconflow:deepseek-chat"
-        const parts = model.algorithm.split(':');
-        if (parts.length === 2) {
-          config = {
-            provider: parts[0],
-            modelName: parts[1]
-          };
-        } else {
-          // 默认配置
-          config = {
-            provider: 'siliconflow',
-            modelName: 'deepseek-chat'
-          };
-        }
+        if (!model) return false;
+        resolvedConfig = this.resolveModelConfig(model);
       }
 
-      // 创建提供商实例
-      const provider = ProviderFactory.createProvider(config.provider, config.modelName);
-      
+      this.modelConfigs.set(modelId, resolvedConfig);
+      if (resolvedConfig.provider === 'quant') {
+        this.providers.delete(modelId);
+        return true;
+      }
+
+      const provider = ProviderFactory.createProvider(
+        resolvedConfig.provider,
+        resolvedConfig.modelName
+      );
       if (!provider) {
-        logger.error(`无法创建AI服务: ${config.provider}`);
+        this.providers.delete(modelId);
         return false;
       }
 
-      // 验证服务
-      const isValid = await provider.validate();
-      if (!isValid) {
-        logger.error(`AI服务验证失败: ${config.provider}`);
-        return false;
+      if (validateRemote) {
+        const ok = await provider.validate();
+        if (!ok) return false;
       }
 
       this.providers.set(modelId, provider);
-      this.modelConfigs.set(modelId, config);
-      
-      logger.info(`AI服务初始化成功: ${config.provider}:${config.modelName} (Model ${modelId})`);
       return true;
     } catch (error) {
-      logger.error(`AI服务初始化失败:`, error);
+      logger.error(`AI 服务初始化失败:`, error);
       return false;
     }
   }
 
-  /**
-   * 分析股票
-   */
-  async analyzeStock(modelId: number, request: AIRequest): Promise<AIResponse | null> {
-    try {
-      const provider = this.providers.get(modelId);
-      
-      if (!provider) {
-        logger.warn(`模型 ${modelId} 没有初始化AI服务`);
-        return null;
-      }
-
-      const response = await provider.analyze(request);
-      
-      if (response.success) {
-        logger.info(`模型 ${modelId} 分析股票 ${request.stockCode}: ${response.action}`);
-      } else {
-        logger.warn(`模型 ${modelId} 分析失败: ${response.reasoning}`);
-      }
-
-      return response;
-    } catch (error) {
-      logger.error(`模型 ${modelId} 分析股票失败:`, error);
-      return null;
+  private async ensureProvider(model: AIModel): Promise<BaseProvider | null> {
+    const cfg = this.resolveModelConfig(model);
+    if (cfg.provider === 'quant') return null;
+    // 每次按最新 env 动态检查是否就绪，支持热更新配置
+    const provider = ProviderFactory.createProvider(cfg.provider, cfg.modelName);
+    if (provider) {
+      this.providers.set(model.id, provider);
+    } else {
+      this.providers.delete(model.id);
     }
+    return provider;
   }
 
   /**
-   * 获取模型配置
+   * 模式一：单标的实时研判
    */
-  getModelConfig(modelId: number): AIModelConfig | undefined {
+  async analyzeStock(
+    modelId: number,
+    request: AIRequest,
+    options: { preferLLM?: boolean; strictLLM?: boolean; model?: AIModel } = {}
+  ): Promise<AIResponse> {
+    const preferLLM = options.preferLLM !== false;
+    const strictLLM = options.strictLLM === true;
+    const model = options.model || (await AIModel.findByPk(modelId));
+
+    if (preferLLM && model) {
+      const provider = await this.ensureProvider(model);
+      if (provider) {
+        const llmRes = await provider.analyze(request);
+        if (llmRes.success) return llmRes;
+        if (strictLLM) {
+          return { ...llmRes, skipped: true };
+        }
+        logger.warn(`模型 ${model.name} LLM 调用失败，回退本地演示引擎: ${llmRes.reasoning}`);
+      } else if (strictLLM) {
+        return {
+          success: false,
+          skipped: true,
+          action: 'hold',
+          confidence: 0,
+          reasoning: `提供商 ${model.provider || '未知'} 未启用或未配置 API Key（严格 LLM 模式下已跳过）`,
+          stockCode: request.stockCode,
+          stockName: request.stockName,
+          source: 'llm'
+        };
+      }
+    }
+
+    return QuantFallbackEngine.analyze(request, modelId, model?.name);
+  }
+
+  /**
+   * 模式二：给定候选范围由模型自主选股决策
+   */
+  async analyzeUniverse(
+    modelId: number,
+    request: UniverseAIRequest,
+    options: { preferLLM?: boolean; strictLLM?: boolean; model?: AIModel } = {}
+  ): Promise<UniverseAIResponse> {
+    const preferLLM = options.preferLLM !== false;
+    const strictLLM = options.strictLLM === true;
+    const model = options.model || (await AIModel.findByPk(modelId));
+
+    if (preferLLM && model) {
+      const provider = await this.ensureProvider(model);
+      if (provider) {
+        const llmRes = await provider.analyzeUniverse(request);
+        if (llmRes.success && llmRes.decisions.length > 0) return llmRes;
+        if (strictLLM) {
+          return { success: false, skipped: true, decisions: [], source: 'llm' };
+        }
+        logger.warn(`模型 ${model.name} 自主选股 LLM 调用失败，回退本地演示引擎`);
+      } else if (strictLLM) {
+        return { success: false, skipped: true, decisions: [], source: 'llm' };
+      }
+    }
+
+    return QuantFallbackEngine.analyzeUniverse(request, modelId, model?.name);
+  }
+
+  getModelConfig(modelId: number) {
     return this.modelConfigs.get(modelId);
   }
 
-  /**
-   * 获取提供商
-   */
-  getProvider(modelId: number): BaseProvider | undefined {
+  getProvider(modelId: number) {
     return this.providers.get(modelId);
   }
 }
 
 export default new AIService();
-
-// 导出类型
-export { AIRequest, AIResponse };
-
+export { AIRequest, AIResponse, UniverseAIRequest, UniverseAIResponse };

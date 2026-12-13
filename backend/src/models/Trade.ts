@@ -1,33 +1,44 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/database';
 
-/**
- * 交易记录属性接口
- */
 interface TradeAttributes {
   id: number;
-  modelId: number; // 模型ID
-  stockCode: string; // 股票代码
-  stockName: string; // 股票名称
-  action: string; // 操作：buy、sell
-  price: number; // 成交价格
-  volume: number; // 成交数量
-  amount: number; // 成交金额
-  pnl?: number; // 盈亏（卖出时）
-  holdingDays?: number; // 持仓天数
-  date: Date; // 交易日期
+  modelId: number;
+  stockCode: string;
+  stockName: string;
+  action: string;
+  price: number;
+  volume: number;
+  amount: number;
+  commission?: number;
+  stampTax?: number;
+  totalFee?: number;
+  pnl?: number;
+  pnlPercent?: number;
+  holdingDays?: number;
+  decisionLogId?: number;
+  reason?: string;
+  date: Date | string;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
-/**
- * 交易创建时可选字段
- */
-interface TradeCreationAttributes extends Optional<TradeAttributes, 'id' | 'createdAt' | 'updatedAt' | 'pnl' | 'holdingDays'> {}
+interface TradeCreationAttributes
+  extends Optional<
+    TradeAttributes,
+    | 'id'
+    | 'createdAt'
+    | 'updatedAt'
+    | 'pnl'
+    | 'pnlPercent'
+    | 'holdingDays'
+    | 'commission'
+    | 'stampTax'
+    | 'totalFee'
+    | 'decisionLogId'
+    | 'reason'
+  > {}
 
-/**
- * 交易记录数据模型
- */
 class Trade extends Model<TradeAttributes, TradeCreationAttributes> implements TradeAttributes {
   public id!: number;
   public modelId!: number;
@@ -37,9 +48,15 @@ class Trade extends Model<TradeAttributes, TradeCreationAttributes> implements T
   public price!: number;
   public volume!: number;
   public amount!: number;
+  public commission?: number;
+  public stampTax?: number;
+  public totalFee?: number;
   public pnl?: number;
+  public pnlPercent?: number;
   public holdingDays?: number;
-  public date!: Date;
+  public decisionLogId?: number;
+  public reason?: string;
+  public date!: Date | string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 }
@@ -54,7 +71,7 @@ Trade.init(
     modelId: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
-      comment: '模型ID'
+      comment: '模型 ID'
     },
     stockCode: {
       type: DataTypes.STRING(20),
@@ -86,15 +103,48 @@ Trade.init(
       allowNull: false,
       comment: '成交金额'
     },
+    commission: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+      defaultValue: 0,
+      comment: '券商佣金'
+    },
+    stampTax: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+      defaultValue: 0,
+      comment: '印花税（卖出征收）'
+    },
+    totalFee: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+      defaultValue: 0,
+      comment: '总交易费用'
+    },
     pnl: {
       type: DataTypes.DECIMAL(15, 2),
       allowNull: true,
-      comment: '盈亏金额'
+      comment: '净盈亏金额'
+    },
+    pnlPercent: {
+      type: DataTypes.DECIMAL(10, 4),
+      allowNull: true,
+      comment: '盈亏百分比(%)'
     },
     holdingDays: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: true,
       comment: '持仓天数'
+    },
+    decisionLogId: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: true,
+      comment: '关联 AI 决策日志 ID'
+    },
+    reason: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+      comment: '交易理由摘要'
     },
     date: {
       type: DataTypes.DATEONLY,
@@ -117,4 +167,3 @@ Trade.init(
 );
 
 export default Trade;
-

@@ -1,68 +1,52 @@
 import { BaseProvider } from './providers/BaseProvider';
 import { SiliconFlowProvider } from './providers/SiliconFlowProvider';
 import { DashScopeProvider } from './providers/DashScopeProvider';
+import { OpenAICompatibleProvider } from './providers/OpenAICompatibleProvider';
 import { loadAIProvidersConfig, AIProviderConfig } from '../../config/aiProviders';
 import logger from '../../utils/logger';
 
 /**
- * AI服务提供商工厂
+ * AI 服务提供商工厂（每次动态读取环境变量配置，支持热更新且无 dotenv 时序问题）
  */
 export class ProviderFactory {
-  private static providers: Map<string, AIProviderConfig> = new Map();
-
-  static {
-    // 初始化时加载配置
-    const config = loadAIProvidersConfig();
-    Object.entries(config).forEach(([key, value]) => {
-      this.providers.set(key, value);
-    });
-  }
-
-  /**
-   * 创建提供商实例
-   */
   static createProvider(providerName: string, modelName: string): BaseProvider | null {
     try {
-      const providerConfig = this.providers.get(providerName);
-      
+      const normalized = providerName.trim().toLowerCase();
+      if (normalized === 'quant') {
+        return null; // 内置量化引擎由 AIService 直接调用 QuantFallbackEngine
+      }
+
+      const providers = loadAIProvidersConfig();
+      const providerConfig = providers[normalized];
+
       if (!providerConfig) {
-        logger.warn(`未知的提供商: ${providerName}`);
+        logger.warn(`未知的 AI 提供商: ${providerName}`);
         return null;
       }
 
-      if (!providerConfig.enabled) {
-        logger.warn(`提供商 ${providerName} 未启用`);
+      if (!providerConfig.enabled || !providerConfig.configured) {
+        logger.debug(`提供商 ${providerName} 未启用或未配置有效 API 密钥，将回退至内置量化引擎`);
         return null;
       }
 
-      if (!providerConfig.apiKey) {
-        logger.warn(`提供商 ${providerName} API密钥未配置`);
-        return null;
-      }
+      const cfg = {
+        apiKey: providerConfig.apiKey,
+        baseUrl: providerConfig.baseUrl
+      };
 
-      // 根据提供商名称创建对应的实例
-      switch (providerName) {
+      switch (normalized) {
         case 'siliconflow':
-          return new SiliconFlowProvider(
-            {
-              apiKey: providerConfig.apiKey,
-              baseUrl: providerConfig.baseUrl
-            },
-            modelName
-          );
-
+          return new SiliconFlowProvider(cfg, modelName);
         case 'dashscope':
-          return new DashScopeProvider(
-            {
-              apiKey: providerConfig.apiKey,
-              baseUrl: providerConfig.baseUrl
-            },
-            modelName
-          );
-
+          return new DashScopeProvider(cfg, modelName);
+        case 'deepseek':
+          return new OpenAICompatibleProvider(cfg, modelName, 'DeepSeek 官方');
+        case 'openai':
+          return new OpenAICompatibleProvider(cfg, modelName, 'OpenAI 兼容网关');
+        case 'gemini':
+          return new OpenAICompatibleProvider(cfg, modelName, 'Google Gemini');
         default:
-          logger.warn(`不支持的提供商: ${providerName}`);
-          return null;
+          return new OpenAICompatibleProvider(cfg, modelName, providerConfig.displayName);
       }
     } catch (error) {
       logger.error(`创建提供商失败 (${providerName}):`, error);
@@ -70,18 +54,11 @@ export class ProviderFactory {
     }
   }
 
-  /**
-   * 获取可用的提供商列表
-   */
   static getAvailableProviders(): AIProviderConfig[] {
-    return Array.from(this.providers.values()).filter(p => p.enabled);
+    return Object.values(loadAIProvidersConfig());
   }
 
-  /**
-   * 获取提供商配置
-   */
   static getProviderConfig(name: string): AIProviderConfig | undefined {
-    return this.providers.get(name);
+    return loadAIProvidersConfig()[name.trim().toLowerCase()];
   }
 }
-

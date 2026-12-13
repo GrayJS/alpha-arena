@@ -1,60 +1,65 @@
 import api from './api';
+import type { AIAnalysisResult, AIProviderInfo, ModelEntity } from '../types/arena';
 
-/**
- * 模型相关 API
- */
+export type Model = ModelEntity;
 
-export interface Model {
-  id: number;
-  name: string;
-  algorithm: string;
-  description?: string;
-  riskProfile: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ModelListParams {
+export const getModels = async (params?: {
   page?: number;
   pageSize?: number;
   isActive?: boolean;
   riskProfile?: string;
-}
-
-export interface ApiResponse<T> {
-  code: number;
-  data: T;
-  message: string;
-}
-
-/**
- * 获取模型列表
- */
-export const getModels = async (params?: ModelListParams) => {
-  const response = await api.get<ApiResponse<{
-    list: Model[];
+}) => {
+  const res = await api.get<{
+    list: ModelEntity[];
     total: number;
     page: number;
     pageSize: number;
     totalPages: number;
-  }>>('/models', { params });
-  return response.data;
+  }>('/models', { params });
+  return res.data;
 };
 
-/**
- * 获取单个模型详情
- */
 export const getModelById = async (id: number) => {
-  const response = await api.get<ApiResponse<Model>>(`/models/${id}`);
-  return response.data;
+  const res = await api.get<ModelEntity>(`/models/${id}`);
+  return res.data;
 };
 
-/**
- * 创建新模型
- */
-export const createModel = async (model: Partial<Model>) => {
-  const response = await api.post<ApiResponse<Model>>('/models', model);
-  return response.data;
+export const createModel = async (payload: Partial<ModelEntity>) => {
+  const res = await api.post<ModelEntity>('/models', payload);
+  return res.data;
 };
 
+export const updateModel = async (id: number, payload: Partial<ModelEntity>) => {
+  const res = await api.put<ModelEntity>(`/models/${id}`, payload);
+  return res.data;
+};
+
+export const toggleModel = async (id: number) => {
+  const res = await api.patch<ModelEntity>(`/models/${id}/toggle`);
+  return res.data;
+};
+
+export const deleteModel = async (id: number) => {
+  const res = await api.delete<{ id: number }>(`/models/${id}`);
+  return res.data;
+};
+
+export const getAIProviders = async () => {
+  const res = await api.get<AIProviderInfo[]>('/ai/providers');
+  return res.data;
+};
+
+export const analyzeStock = async (payload: {
+  modelId: number;
+  stockCode: string;
+  stockName?: string;
+  currentPrice?: number;
+  preferLLM?: boolean;
+}) => {
+  const res = await api.post<AIAnalysisResult>('/ai/analyze', payload);
+  return res.data;
+};
+
+export const validateModelAI = async (modelId: number) => {
+  return api.post<{ modelId: number; connected: boolean }>('/ai/init', { modelId });
+};

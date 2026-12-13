@@ -45,14 +45,28 @@ services:
       # CORS 配置 - 允许前端访问
       CORS_ORIGIN: http://localhost
       # AI 模型配置（从主机环境变量读取）
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
       SILICONFLOW_ENABLED: ${SILICONFLOW_ENABLED:-false}
       SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:-}
       SILICONFLOW_BASE_URL: ${SILICONFLOW_BASE_URL:-https://api.siliconflow.cn/v1}
-      SILICONFLOW_MODELS: ${SILICONFLOW_MODELS:-deepseek-chat,deepseek-coder}
+      SILICONFLOW_MODELS: ${SILICONFLOW_MODELS:-deepseek-ai/DeepSeek-V4-Pro,deepseek-ai/DeepSeek-V4.1-Flash}
       DASHSCOPE_ENABLED: ${DASHSCOPE_ENABLED:-false}
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
-      DASHSCOPE_MODELS: ${DASHSCOPE_MODELS:-qwen-turbo,qwen-plus,qwen-max}
+      DASHSCOPE_MODELS: ${DASHSCOPE_MODELS:-qwen4-max,qwen3.7-plus,qwen3.8-flash}
+      DEEPSEEK_ENABLED: ${DEEPSEEK_ENABLED:-false}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
+      DEEPSEEK_MODELS: ${DEEPSEEK_MODELS:-deepseek-v4-pro,deepseek-flash}
+      OPENAI_ENABLED: ${OPENAI_ENABLED:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODELS: ${OPENAI_MODELS:-gpt-6.3-astra,gpt-6.2-sol,claude-opus-5-5,claude-sonnet-5-5}
+      GEMINI_ENABLED: ${GEMINI_ENABLED:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      GEMINI_MODELS: ${GEMINI_MODELS:-gemini-4-carbon,gemini-4-neon,gemini-4-argon,gemini-3.8-flash}
       # Tushare API
       TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
     ports:

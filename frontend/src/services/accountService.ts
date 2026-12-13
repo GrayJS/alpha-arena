@@ -1,13 +1,11 @@
-import api from './apiService';
-import type { ApiResponse } from './apiService';
+import api from './api';
+import type { TradeItem } from '../types/arena';
 
-/**
- * 账户相关 API
- */
-
-export interface NavData {
+export interface NavPoint {
   date: string;
   nav: number;
+  benchmarkNav: number | null;
+  drawdown: number;
   navChange: number;
   navChangePercent: number;
   totalAssets: number;
@@ -16,47 +14,78 @@ export interface NavData {
 }
 
 export interface NavDataResponse {
-  list: NavData[];
+  list: NavPoint[];
   stats: {
     initialNav: string;
     currentNav: string;
     totalReturn: string;
+    totalReturnNum: number;
+    annualizedReturn: number;
+    alpha: number;
+    sharpeRatio: number;
+    maxDrawdown: number;
     period: number;
   };
 }
 
-export interface CompareModelsParams {
-  modelIds: string;
-  startDate?: string;
-  endDate?: string;
+export interface TradeStats {
+  totalTrades: number;
+  buyTrades: number;
+  sellTrades: number;
+  totalPnL: number;
+  totalFees: number;
+  winningTrades: number;
+  losingTrades: number;
+  winRate: string;
+  winRateNum: number;
+  profitFactor: number;
+  averagePnL: number;
 }
 
-/**
- * 获取模型净值数据
- */
 export const getNavData = async (modelId: number, startDate?: string, endDate?: string) => {
-  const params: any = {};
+  const params: Record<string, string> = {};
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
-  
-  const response = await api.get<ApiResponse<NavDataResponse>>(`/accounts/${modelId}/nav`, { params });
-  return response.data;
+  const res = await api.get<NavDataResponse>(`/accounts/${modelId}/nav`, { params });
+  return res.data;
 };
 
-/**
- * 获取多模型对比数据
- */
-export const compareModels = async (params: CompareModelsParams) => {
-  const response = await api.get('/accounts/compare', { params });
-  return response.data;
+export const compareModels = async (params: {
+  modelIds?: string;
+  startDate?: string;
+  endDate?: string;
+}) => {
+  const res = await api.get<
+    Record<number, Array<{ date: string; nav: number; totalAssets: number; modelName: string; color: string }>>
+  >('/accounts/compare', { params });
+  return res.data;
 };
 
-/**
- * 获取账户当前状态
- */
 export const getCurrentAccount = async (modelId: number) => {
-  const response = await api.get(`/accounts/${modelId}/current`);
-  return response.data;
+  const res = await api.get(`/accounts/${modelId}/current`);
+  return res.data;
 };
 
+export const getTrades = async (params?: {
+  modelId?: number;
+  stockCode?: string;
+  action?: string;
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const res = await api.get<{
+    list: TradeItem[];
+    total: number;
+    page: number;
+    pageSize: number;
+    totalPages: number;
+  }>('/trades', { params });
+  return res.data;
+};
 
+export const getTradeStats = async (modelId: number) => {
+  const res = await api.get<TradeStats>(`/trades/stats/${modelId}`);
+  return res.data;
+};

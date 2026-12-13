@@ -1,94 +1,204 @@
 import { Request, Response } from 'express';
-import { AIModel, Account, Trade } from '../models';
-import { calculateSharpeRatio, calculateMaxDrawdown, calculateWinRate } from '../services/tradeCalculator';
+import { Op } from 'sequelize';
+import { AIModel, Account, Trade, Position } from '../models';
+import {
+  calculateAnnualizedReturn,
+  calculateDailyReturns,
+  calculateExcessReturn,
+  calculateMaxDrawdown,
+  calculateProfitFactor,
+  calculateSharpeRatio,
+  calculateWinRate
+} from '../services/tradeCalculator';
+import { getBenchmarkSeries } from '../services/dataSource';
 import logger from '../utils/logger';
 
+function getPeriodStartDate(period?: string): string | undefined {
+  if (!period || period === 'total' || period === 'all') return undefined;
+  const d = new Date();
+  if (period === 'week' || period === '1w') d.setDate(d.getDate() - 10);
+  else if (period === 'month' || period === '1m') d.setDate(d.getDate() - 35);
+  else if (period === '3m') d.setDate(d.getDate() - 100);
+  else return undefined;
+  return d.toISOString().split('T')[0];
+}
+
 /**
- * 排行榜控制器
+ * 排行榜控制器（批量查询优化，消除 N+1）
  */
 class LeaderboardController {
+  private async computeLeaderboard(params: {
+    sortBy?: string;
+    sortOrder?: string;
+    period?: string;
+    riskProfile?: string;
+  }) {
+    const {
+      sortBy = 'return',
+      sortOrder = 'desc',
+      period = 'total',
+      riskProfile
+    } = params;
+
+    const modelWhere: any = { isActive: true };
+    if (riskProfile && riskProfile !== 'all') {
+      modelWhere.riskProfile = riskProfile;
+    }
+
+    const models = await AIModel.findAll({
+      where: modelWhere,
+      order: [['id', 'ASC']]
+    });
+
+    if (models.length === 0) return [];
+    const modelIds = models.map((m) => m.id);
+    const startDate = getPeriodStartDate(period);
+
+    const accountWhere: any = { modelId: { [Op.in]: modelIds } };
+    const tradeWhere: any = { modelId: { [Op.in]: modelIds } };
+    if (startDate) {
+      accountWhere.date = { [Op.gte]: startDate };
+      tradeWhere.date = { [Op.gte]: startDate };
+    }
+
+    const [allAccounts, allTrades, allPositions, benchmark] = await Promise.all([
+      Account.findAll({ where: accountWhere, order: [['date', 'ASC']] }),
+      Trade.findAll({ where: tradeWhere, order: [['date', 'ASC']] }),
+      Position.findAll({ where: { modelId: { [Op.in]: modelIds } } }),
+      getBenchmarkSeries(startDate)
+    ]);
+
+    const benchmarkReturn =
+      benchmark.length > 1
+        ? parseFloat(((benchmark[benchmark.length - 1].nav - 1) * 100).toFixed(2))
+        : 0;
+
+    const accountsByModel = new Map<number, Account[]>();
+    for (const acc of allAccounts) {
+      const arr = accountsByModel.get(acc.modelId) || [];
+      arr.push(acc);
+      accountsByModel.set(acc.modelId, arr);
+    }
+
+    const tradesByModel = new Map<number, Trade[]>();
+    for (const t of allTrades) {
+      const arr = tradesByModel.get(t.modelId) || [];
+      arr.push(t);
+      tradesByModel.set(t.modelId, arr);
+    }
+
+    const positionsByModel = new Map<number, Position[]>();
+    for (const p of allPositions) {
+      const arr = positionsByModel.get(p.modelId) || [];
+      arr.push(p);
+      positionsByModel.set(p.modelId, arr);
+    }
+
+    const rows = models.map((model) => {
+      const accounts = accountsByModel.get(model.id) || [];
+      const trades = tradesByModel.get(model.id) || [];
+      const positions = positionsByModel.get(model.id) || [];
+
+      const navs = accounts.map((a) => Number(a.nav));
+      const initialCapital = Number(model.initialCapital) || 1000000;
+      const firstNav = navs[0] || 1;
+      const latestAcc = accounts[accounts.length - 1];
+      const currentNav = latestAcc ? Number(latestAcc.nav) : 1;
+      const currentAssets = latestAcc ? Number(latestAcc.totalAssets) : initialCapital;
+      const cash = latestAcc ? Number(latestAcc.cash) : initialCapital;
+      const positionsValue = latestAcc ? Number(latestAcc.positions) : 0;
+
+      const totalReturnNum =
+        period === 'total' || period === 'all'
+          ? (currentNav - 1) * 100
+          : firstNav > 0
+            ? ((currentNav - firstNav) / firstNav) * 100
+            : 0;
+
+      const annualizedReturnNum = calculateAnnualizedReturn(firstNav, currentNav, navs.length);
+      const dailyReturns = calculateDailyReturns(navs);
+      const sharpeNum = calculateSharpeRatio(dailyReturns);
+      const { maxDrawdown } = calculateMaxDrawdown(navs);
+      const winRateNum = calculateWinRate(trades);
+      const profitFactorNum = calculateProfitFactor(trades);
+      const alphaNum = calculateExcessReturn(totalReturnNum, benchmarkReturn);
+
+      // 取最多 24 个采样点作为迷你趋势图（Sparkline）
+      const sparkStep = Math.max(1, Math.floor(navs.length / 24));
+      const sparkline: number[] = [];
+      for (let i = 0; i < navs.length; i += sparkStep) {
+        sparkline.push(parseFloat(navs[i].toFixed(4)));
+      }
+      if (navs.length > 0 && sparkline[sparkline.length - 1] !== parseFloat(navs[navs.length - 1].toFixed(4))) {
+        sparkline.push(parseFloat(navs[navs.length - 1].toFixed(4)));
+      }
+
+      return {
+        modelId: model.id,
+        modelName: model.name,
+        algorithm: model.algorithm,
+        provider: model.provider || 'quant',
+        modelIdentifier: model.modelName || model.algorithm,
+        color: model.color || '#2563eb',
+        riskProfile: model.riskProfile,
+        currentNav: currentNav.toFixed(4),
+        currentAssets: parseFloat(currentAssets.toFixed(2)),
+        cash: parseFloat(cash.toFixed(2)),
+        positionsValue: parseFloat(positionsValue.toFixed(2)),
+        positionRatio:
+          currentAssets > 0 ? parseFloat(((positionsValue / currentAssets) * 100).toFixed(1)) : 0,
+        positionsCount: positions.length,
+        totalReturn: totalReturnNum.toFixed(2),
+        annualizedReturn: annualizedReturnNum.toFixed(2),
+        alpha: alphaNum.toFixed(2),
+        sharpeRatio: sharpeNum.toFixed(2),
+        maxDrawdown: maxDrawdown.toFixed(2),
+        winRate: `${winRateNum.toFixed(1)}%`,
+        winRateNum: parseFloat(winRateNum.toFixed(1)),
+        profitFactor: profitFactorNum.toFixed(2),
+        totalTrades: trades.length,
+        sparkline,
+        startDate: accounts[0]?.date ? String(accounts[0].date) : null,
+        endDate: latestAcc?.date ? String(latestAcc.date) : null
+      };
+    });
+
+    rows.sort((a, b) => {
+      let cmp = 0;
+      switch (sortBy) {
+        case 'sharpe':
+          cmp = parseFloat(a.sharpeRatio) - parseFloat(b.sharpeRatio);
+          break;
+        case 'drawdown':
+          cmp = parseFloat(a.maxDrawdown) - parseFloat(b.maxDrawdown);
+          break;
+        case 'winRate':
+          cmp = a.winRateNum - b.winRateNum;
+          break;
+        case 'alpha':
+          cmp = parseFloat(a.alpha) - parseFloat(b.alpha);
+          break;
+        case 'trades':
+          cmp = a.totalTrades - b.totalTrades;
+          break;
+        default:
+          cmp = parseFloat(a.totalReturn) - parseFloat(b.totalReturn);
+      }
+      return sortOrder === 'asc' ? cmp : -cmp;
+    });
+
+    return rows.map((row, idx) => ({ rank: idx + 1, ...row }));
+  }
+
   /**
    * 获取模型排行榜
    * GET /api/leaderboard
    */
   async getLeaderboard(req: Request, res: Response) {
     try {
-      const { sortBy = 'return', sortOrder = 'desc' } = req.query;
-
-      // 获取所有活跃模型
-      const models = await AIModel.findAll({
-        where: { isActive: true }
-      });
-
-      // 计算每个模型的指标
-      const leaderboard = await Promise.all(
-        models.map(async (model) => {
-          // 获取最新的净值数据
-          const latestAccount = await Account.findOne({
-            where: { modelId: model.id },
-            order: [['date', 'DESC']]
-          });
-
-          // 获取所有净值数据用于计算指标
-          const allAccounts = await Account.findAll({
-            where: { modelId: model.id },
-            order: [['date', 'ASC']]
-          });
-
-          // 获取交易记录
-          const trades = await Trade.findAll({
-            where: { modelId: model.id }
-          });
-
-          // 计算各项指标
-          const navs = allAccounts.map(acc => Number(acc.nav));
-          const currentNav = latestAccount ? Number(latestAccount.nav) : 1;
-          const totalReturn = currentNav - 1;
-          const returns = navs.length > 1 
-            ? navs.slice(1).map((nav, i) => (nav - navs[i]) / navs[i])
-            : [];
-          const sharpeRatio = returns.length > 0 ? calculateSharpeRatio(returns) : 0;
-          const { maxDrawdown } = calculateMaxDrawdown(navs);
-          const winRate = calculateWinRate(trades);
-          const totalTrades = trades.length;
-
-          return {
-            modelId: model.id,
-            modelName: model.name,
-            algorithm: model.algorithm,
-            riskProfile: model.riskProfile,
-            currentNav: currentNav.toFixed(4),
-            totalReturn: (totalReturn * 100).toFixed(2),
-            sharpeRatio: sharpeRatio.toFixed(2),
-            maxDrawdown: maxDrawdown.toFixed(2),
-            winRate: `${winRate.toFixed(2)}%`,
-            totalTrades,
-            startDate: allAccounts[0]?.date || null,
-            endDate: allAccounts[allAccounts.length - 1]?.date || null
-          };
-        })
-      );
-
-      // 排序
-      const sortedLeaderboard = leaderboard.sort((a, b) => {
-        let comparison = 0;
-        
-        if (sortBy === 'return') {
-          comparison = parseFloat(a.totalReturn) - parseFloat(b.totalReturn);
-        } else if (sortBy === 'sharpe') {
-          comparison = parseFloat(a.sharpeRatio) - parseFloat(b.sharpeRatio);
-        } else if (sortBy === 'drawdown') {
-          comparison = parseFloat(a.maxDrawdown) - parseFloat(b.maxDrawdown);
-        }
-        
-        return sortOrder === 'desc' ? -comparison : comparison;
-      });
-
-      res.json({
-        code: 0,
-        data: sortedLeaderboard,
-        message: 'success'
-      });
+      const { sortBy, sortOrder, period, riskProfile } = req.query as Record<string, string>;
+      const data = await this.computeLeaderboard({ sortBy, sortOrder, period, riskProfile });
+      res.json({ code: 0, data, message: 'success' });
     } catch (error) {
       logger.error('获取排行榜失败:', error);
       res.status(500).json({
@@ -100,88 +210,20 @@ class LeaderboardController {
   }
 
   /**
-   * 获取Top N模型
+   * 获取 Top N 模型
    * GET /api/leaderboard/top
    */
   async getTopModels(req: Request, res: Response) {
     try {
-      const { limit = 5, sortBy = 'return', sortOrder = 'desc' } = req.query as any;
-
-      // 复用排行榜计算逻辑
-      const models = await AIModel.findAll({
-        where: { isActive: true }
-      });
-
-      const leaderboard = await Promise.all(
-        models.map(async (model) => {
-          const latestAccount = await Account.findOne({
-            where: { modelId: model.id },
-            order: [['date', 'DESC']]
-          });
-
-          const allAccounts = await Account.findAll({
-            where: { modelId: model.id },
-            order: [['date', 'ASC']]
-          });
-
-          const trades = await Trade.findAll({
-            where: { modelId: model.id }
-          });
-
-          const navs = allAccounts.map(acc => Number(acc.nav));
-          const currentNav = latestAccount ? Number(latestAccount.nav) : 1;
-          const totalReturn = currentNav - 1;
-          const returns = navs.length > 1
-            ? navs.slice(1).map((nav, i) => (nav - navs[i]) / navs[i])
-            : [];
-          const sharpeRatio = returns.length > 0 ? calculateSharpeRatio(returns) : 0;
-          const { maxDrawdown } = calculateMaxDrawdown(navs);
-          const winRate = calculateWinRate(trades);
-
-          return {
-            modelId: model.id,
-            modelName: model.name,
-            algorithm: model.algorithm,
-            riskProfile: model.riskProfile,
-            currentNav: currentNav.toFixed(4),
-            totalReturn: (totalReturn * 100).toFixed(2),
-            sharpeRatio: sharpeRatio.toFixed(2),
-            maxDrawdown: maxDrawdown.toFixed(2),
-            winRate: `${winRate.toFixed(2)}%`,
-            totalTrades: trades.length,
-            startDate: allAccounts[0]?.date || null,
-            endDate: allAccounts[allAccounts.length - 1]?.date || null
-          };
-        })
-      );
-
-      const sorted = leaderboard.sort((a, b) => {
-        let comparison = 0;
-        if (sortBy === 'return') {
-          comparison = parseFloat(a.totalReturn) - parseFloat(b.totalReturn);
-        } else if (sortBy === 'sharpe') {
-          comparison = parseFloat(a.sharpeRatio) - parseFloat(b.sharpeRatio);
-        } else if (sortBy === 'drawdown') {
-          comparison = parseFloat(a.maxDrawdown) - parseFloat(b.maxDrawdown);
-        } else {
-          // 默认按收益
-          comparison = parseFloat(a.totalReturn) - parseFloat(b.totalReturn);
-        }
-        return sortOrder === 'desc' ? -comparison : comparison;
-      });
-
-      const topN = sorted.slice(0, Number(limit));
-
-      res.json({
-        code: 0,
-        data: topN,
-        message: 'success'
-      });
+      const { limit = '5', sortBy, sortOrder, period, riskProfile } = req.query as Record<string, string>;
+      const all = await this.computeLeaderboard({ sortBy, sortOrder, period, riskProfile });
+      const topN = all.slice(0, Math.max(1, Number(limit) || 5));
+      res.json({ code: 0, data: topN, message: 'success' });
     } catch (error) {
-      logger.error('获取Top模型失败:', error);
+      logger.error('获取 Top 模型失败:', error);
       res.status(500).json({
         code: -1,
-        message: '获取Top模型失败',
+        message: '获取 Top 模型失败',
         error: error instanceof Error ? error.message : 'Unknown error'
       });
     }
@@ -189,5 +231,3 @@ class LeaderboardController {
 }
 
 export default new LeaderboardController();
-
-

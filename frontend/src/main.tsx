@@ -8,16 +8,26 @@ import 'dayjs/locale/zh-cn';
 import App from './App';
 import './index.css';
 
-// 配置 dayjs 中文
 dayjs.locale('zh-cn');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <ConfigProvider locale={zhCN}>
+      <ConfigProvider
+        locale={zhCN}
+        theme={{
+          token: {
+            colorPrimary: '#0f172a',
+            borderRadius: 6,
+            colorBgContainer: '#ffffff',
+            colorBorder: '#e2e8f0',
+            fontFamily:
+              "'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+          }
+        }}
+      >
         <App />
       </ConfigProvider>
     </BrowserRouter>
   </React.StrictMode>
 );
-

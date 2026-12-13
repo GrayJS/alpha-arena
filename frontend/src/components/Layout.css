@@ -1,34 +1,173 @@
-.layout {
+.arena-shell {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
 }
 
-.logo {
-  float: left;
-  color: #fff;
-  font-size: 18px;
-  font-weight: bold;
-  margin-right: 50px;
+.arena-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 54px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border-hairline);
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.logo-text {
-  color: #1890ff;
+.arena-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  padding: 6px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  user-select: none;
+  text-decoration: none;
 }
 
-.logo-subtitle {
-  color: #fff;
-  opacity: 0.8;
-  margin-left: 8px;
+.arena-brand-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+  line-height: 1;
 }
 
-.content {
-  padding: 24px;
-  min-height: calc(100vh - 134px);
-  background-color: #f5f5f5;
+.arena-brand-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--up-red);
+  background: var(--up-red-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
 }
 
-@media (max-width: 768px) {
-  .content {
+/* 组内滑动指示器导航（无缝衔接热区，无相邻点击死区） */
+.arena-nav-group {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 54px;
+}
+
+.arena-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 18px;
+  height: 100%;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink-secondary);
+  transition: color 150ms ease;
+  white-space: nowrap;
+}
+
+.arena-nav-item:hover {
+  color: var(--ink-primary);
+}
+
+.arena-nav-item.active {
+  color: var(--ink-primary);
+}
+
+.arena-nav-indicator {
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink-primary);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  pointer-events: none;
+}
+
+.arena-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.live-dot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #067647;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #12b76a;
+  box-shadow: 0 0 0 3px rgba(18, 183, 106, 0.22);
+}
+
+.arena-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 14px 20px 28px;
+}
+
+.arena-footer {
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 900px) {
+  .arena-header {
+    padding: 0 12px;
+    height: auto;
+    min-height: 54px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .arena-nav-group {
+    height: 40px;
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .arena-nav-item {
+    padding: 0 12px;
+  }
+
+  .arena-main {
     padding: 12px;
   }
-}
 
+  .live-dot-badge {
+    display: none;
+  }
+}

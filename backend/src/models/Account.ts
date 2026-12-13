@@ -1,32 +1,27 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/database';
 
-/**
- * 账户属性接口
- */
 interface AccountAttributes {
   id: number;
-  modelId: number; // 模型ID
-  nav: number; // 净值（Net Asset Value）
-  navChange: number; // 净值变化（金额）
-  navChangePercent: number; // 净值变化（百分比）
-  totalAssets: number; // 总资产
-  cash: number; // 现金
-  positions: number; // 持仓市值
-  date: Date; // 日期
+  modelId: number;
+  nav: number;
+  navChange: number;
+  navChangePercent: number;
+  totalAssets: number;
+  cash: number;
+  positions: number;
+  date: Date | string;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
-/**
- * 账户创建时可选字段
- */
-interface AccountCreationAttributes extends Optional<AccountAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
+interface AccountCreationAttributes
+  extends Optional<AccountAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
 
-/**
- * 账户数据模型
- */
-class Account extends Model<AccountAttributes, AccountCreationAttributes> implements AccountAttributes {
+class Account
+  extends Model<AccountAttributes, AccountCreationAttributes>
+  implements AccountAttributes
+{
   public id!: number;
   public modelId!: number;
   public nav!: number;
@@ -35,7 +30,7 @@ class Account extends Model<AccountAttributes, AccountCreationAttributes> implem
   public totalAssets!: number;
   public cash!: number;
   public positions!: number;
-  public date!: Date;
+  public date!: Date | string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 }
@@ -50,7 +45,7 @@ Account.init(
     modelId: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
-      comment: '模型ID'
+      comment: '模型 ID'
     },
     nav: {
       type: DataTypes.DECIMAL(15, 4),
@@ -62,13 +57,13 @@ Account.init(
       type: DataTypes.DECIMAL(15, 4),
       allowNull: false,
       defaultValue: 0,
-      comment: '净值变化（金额）'
+      comment: '净值变化'
     },
     navChangePercent: {
       type: DataTypes.DECIMAL(8, 4),
       allowNull: false,
       defaultValue: 0,
-      comment: '净值变化（百分比）'
+      comment: '日收益率（%）'
     },
     totalAssets: {
       type: DataTypes.DECIMAL(15, 2),
@@ -78,7 +73,7 @@ Account.init(
     cash: {
       type: DataTypes.DECIMAL(15, 2),
       allowNull: false,
-      comment: '现金'
+      comment: '可用现金'
     },
     positions: {
       type: DataTypes.DECIMAL(15, 2),
@@ -105,4 +100,3 @@ Account.init(
 );
 
 export default Account;
-

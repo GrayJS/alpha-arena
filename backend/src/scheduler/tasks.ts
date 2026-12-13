@@ -1,138 +1,63 @@
 /**
- * 定时任务
- * 用于定时拉取行情数据、计算收益等
+ * 默认自动任务与盘中实时监听调度入口
+ * - 默认开启「盘中自动监听 + 定时/异动双触发引擎」（marketMonitor）
+ * - 交易日 15:10 自动收盘同步真实日线 K 线入库
+ * - 交易日 15:30 自动收盘全量盯市结算当日净值
+ * （如需完全关闭自动监听，可在环境变量中设置 DISABLE_AUTO_MONITOR=true 或在前端页面一键暂停）
  */
 
 import cron from 'node-cron';
 import logger from '../utils/logger';
-import { syncMarketData } from '../services/dataSource';
-import { AIModel, Trade, Account } from '../models';
-import { calculateSharpeRatio, calculateMaxDrawdown } from '../services/tradeCalculator';
+import { syncMarketData, A_SHARE_UNIVERSE } from '../services/dataSource';
+import { markAllModelsToMarket } from '../services/tradingEngine';
+import marketMonitor from '../services/marketMonitor';
 
-// 监控的主要股票代码列表（可以根据需要扩展）
-const MONITORED_STOCKS = [
-  '000001', // 平安银行
-  '000002', // 万科A
-  '600000', // 浦发银行
-  '600036', // 招商银行
-  '600519', // 贵州茅台
-  '000858', // 五粮液
-  '002594', // 比亚迪
-];
+const MONITORED_STOCKS = A_SHARE_UNIVERSE.map((s) => s.code);
 
-/**
- * 定时拉取行情数据
- * 每个交易日收盘后执行（16:00）
- */
 export const scheduleMarketDataSync = () => {
-  cron.schedule('0 16 * * 1-5', async () => {
-    logger.info('开始拉取当日行情数据');
-    
-    try {
-      const count = await syncMarketData(MONITORED_STOCKS);
-      logger.info(`当日行情数据拉取完成，共同步 ${count} 条数据`);
-    } catch (error) {
-      logger.error('拉取行情数据失败:', error);
-    }
-  }, {
-    scheduled: true,
-    timezone: "Asia/Shanghai"
-  });
-};
-
-/**
- * 定时计算模型收益
- * 每个交易日收盘后执行（16:30）
- */
-export const scheduleProfitCalculation = () => {
-  cron.schedule('30 16 * * 1-5', async () => {
-    logger.info('开始计算模型收益');
-    
-    try {
-      // 获取所有活跃的模型
-      const models = await AIModel.findAll({
-        where: { isActive: true }
-      });
-
-      for (const model of models) {
-        // 获取最新交易记录
-        const latestTrade = await Trade.findOne({
-          where: { modelId: model.id },
-          order: [['date', 'DESC']]
-        });
-
-        if (!latestTrade) {
-          logger.info(`模型 ${model.name} 尚无交易记录`);
-          continue;
-        }
-
-        // 获取该模型的所有账户记录
-        const accounts = await Account.findAll({
-          where: { modelId: model.id },
-          order: [['date', 'ASC']]
-        });
-
-        // 计算最新净值（简化版，实际应该根据持仓和最新市场价计算）
-        const navs = accounts.map(acc => Number(acc.nav));
-        if (navs.length === 0) {
-          continue;
-        }
-
-        const latestNav = navs[navs.length - 1];
-        
-        // 这里可以添加更复杂的收益计算逻辑
-        // 例如：根据最新市场价更新持仓市值，重新计算净值等
-        
-        logger.info(`模型 ${model.name} 当前净值: ${latestNav.toFixed(4)}`);
+  cron.schedule(
+    '10 15 * * 1-5',
+    async () => {
+      logger.info('收盘定时任务：开始同步当日真实 A 股/ETF 收盘日线');
+      try {
+        const count = await syncMarketData(MONITORED_STOCKS, 5);
+        logger.info(`收盘日线同步完成，新增 ${count} 条数据`);
+      } catch (error) {
+        logger.error('收盘日线同步失败:', error);
       }
-
-      logger.info('模型收益计算完成');
-    } catch (error) {
-      logger.error('计算模型收益失败:', error);
-    }
-  }, {
-    scheduled: true,
-    timezone: "Asia/Shanghai"
-  });
+    },
+    { scheduled: true, timezone: 'Asia/Shanghai' }
+  );
 };
 
-/**
- * 定时更新排行榜
- * 每小时执行一次
- */
-export const scheduleLeaderboardUpdate = () => {
-  cron.schedule('0 * * * *', async () => {
-    logger.info('开始更新排行榜');
-    
-    try {
-      // 排行榜数据是动态计算的，无需特殊更新逻辑
-      // 这里可以添加缓存更新逻辑
-      logger.info('排行榜更新完成');
-    } catch (error) {
-      logger.error('更新排行榜失败:', error);
-    }
-  }, {
-    scheduled: true,
-    timezone: "Asia/Shanghai"
-  });
+export const scheduleProfitCalculation = () => {
+  cron.schedule(
+    '30 15 * * 1-5',
+    async () => {
+      logger.info('收盘定时任务：执行全模型收盘盯市净值结算');
+      try {
+        await markAllModelsToMarket();
+      } catch (error) {
+        logger.error('收盘盯市结算失败:', error);
+      }
+    },
+    { scheduled: true, timezone: 'Asia/Shanghai' }
+  );
 };
 
-/**
- * 初始化所有定时任务
- */
 export const initializeScheduler = () => {
-  logger.info('初始化定时任务');
-  
-  // 根据环境变量决定是否启用定时任务
-  const enableScheduler = process.env.ENABLE_SCHEDULER === 'true' || process.env.NODE_ENV === 'production';
-  
-  if (enableScheduler) {
-    logger.info('定时任务已启用');
-    scheduleMarketDataSync();
-    scheduleProfitCalculation();
-    scheduleLeaderboardUpdate();
-  } else {
-    logger.info('定时任务未启用（开发环境）');
+  if (process.env.DISABLE_AUTO_MONITOR === 'true') {
+    logger.info('检测到 DISABLE_AUTO_MONITOR=true，已跳过自动监听启动');
+    return;
   }
-};
 
+  // 默认启动盘中实时行情监听与可配置定时/异动决策引擎
+  marketMonitor.start().catch((err) => {
+    logger.error('启动盘中监听引擎失败:', err);
+  });
+
+  // 同时启用收盘行情同步与收盘盯市结算
+  scheduleMarketDataSync();
+  scheduleProfitCalculation();
+  logger.info('盘中自动监听（默认开启）+ 收盘同步/结算定时任务已初始化');
+};

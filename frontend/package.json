@@ -1,6 +1,6 @@
 {
   "name": "alpha-arena-frontend",
-  "version": "0.1.0",
+  "version": "1.1.0-beta.1",
   "private": true,
   "description": "Alpha Arena A股版 前端应用",
   "type": "module",

@@ -1,103 +1,101 @@
-import { Card, Row, Col, Statistic, Alert } from 'antd';
-import { ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
-import { useEffect, useState } from 'react';
-import apiService from '../services/apiService';
-import type { ApiResponse } from '../services/apiService';
+import { ArrowUpOutlined, ArrowDownOutlined, ThunderboltOutlined, SyncOutlined } from '@ant-design/icons';
+import { Button, Tooltip } from 'antd';
+import type { ArenaModelCard, IndexQuote } from '../types/arena';
+import { formatCompactCNY, formatSignedPct, getPnLColor } from '../utils/format';
 
-interface IndexData {
-  code: string;
-  name: string;
-  price: number;
-  change: number;
-  changePercent: number;
+interface MarketIndicesProps {
+  indices: Record<string, IndexQuote>;
+  highest?: ArenaModelCard | null;
+  lowest?: ArenaModelCard | null;
+  latestDate?: string | null;
+  runningRound?: boolean;
+  onRunRound?: () => void;
+  onRefresh?: () => void;
 }
 
-function MarketIndices() {
-  const [indices, setIndices] = useState<IndexData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const ORDERED_KEYS = ['sh', 'sz', 'cyb', 'hs300'];
 
-  useEffect(() => {
-    const fetchIndices = async () => {
-      try {
-        setLoading(true);
-        const response = await apiService.get<ApiResponse<any>>('/markets/indices');
-        
-        if (response.data) {
-          const indicesData = response.data;
-          
-          // 计算涨跌幅百分比
-          const calculatePercent = (price: number, change: number): number => {
-            const prevPrice = price - change;
-            return prevPrice !== 0 ? (change / prevPrice) * 100 : 0;
-          };
-          
-          const formattedIndices = [
-            { 
-              code: indicesData.sh.code, 
-              name: indicesData.sh.name,
-              price: indicesData.sh.price,
-              change: indicesData.sh.change,
-              changePercent: calculatePercent(indicesData.sh.price, indicesData.sh.change)
-            },
-            { 
-              code: indicesData.sz.code, 
-              name: indicesData.sz.name,
-              price: indicesData.sz.price,
-              change: indicesData.sz.change,
-              changePercent: calculatePercent(indicesData.sz.price, indicesData.sz.change)
-            },
-            { 
-              code: indicesData.cyb.code, 
-              name: indicesData.cyb.name,
-              price: indicesData.cyb.price,
-              change: indicesData.cyb.change,
-              changePercent: calculatePercent(indicesData.cyb.price, indicesData.cyb.change)
-            }
-          ];
-          setIndices(formattedIndices);
-        }
-      } catch (err) {
-        console.error('获取指数数据失败:', err);
-        // 如果API失败，使用默认模拟数据
-        setIndices([
-          { code: '000001', name: '上证指数', price: 3085.12, change: 12.34, changePercent: 0.4 },
-          { code: '399001', name: '深证成指', price: 11245.67, change: -23.45, changePercent: -0.21 },
-          { code: '399006', name: '创业板指', price: 2267.89, change: 8.92, changePercent: 0.39 },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchIndices();
-  }, []);
-
-  if (error) {
-    return <Alert message={error} type="error" showIcon style={{ margin: '0 24px 24px' }} />;
-  }
+function MarketIndices({
+  indices,
+  highest,
+  lowest,
+  latestDate,
+  runningRound,
+  onRunRound,
+  onRefresh
+}: MarketIndicesProps) {
+  const list = ORDERED_KEYS.map((k) => indices[k]).filter(Boolean);
 
   return (
-    <Row gutter={16} style={{ marginBottom: 24 }}>
-      {indices.map((index) => (
-        <Col xs={24} sm={8} key={index.code}>
-          <Card loading={loading}>
-            <Statistic
-              title={index.name}
-              value={index.price}
-              precision={2}
-              valueStyle={{ color: index.change >= 0 ? '#cf1322' : '#389e0d' }}
-              prefix={index.change >= 0 ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
-              suffix={
-                <span style={{ color: index.change >= 0 ? '#cf1322' : '#389e0d', fontSize: '14px' }}>
-                  {index.change > 0 ? '+' : ''}{index.change} ({index.change > 0 ? '+' : ''}{index.changePercent}%)
+    <div className="ticker-strip terminal-panel">
+      <div className="ticker-indices">
+        {list.map((idx) => {
+          const color = getPnLColor(idx.changePercent);
+          const isUp = idx.changePercent >= 0;
+          return (
+            <div className="ticker-item" key={idx.tsCode || idx.code}>
+              <div className="ticker-item-top">
+                <span className="ticker-name">{idx.name}</span>
+                <span className="ticker-code mono-num">{idx.code}</span>
+              </div>
+              <div className="ticker-item-bottom mono-num">
+                <span className="ticker-price">{idx.price.toFixed(2)}</span>
+                <span className="ticker-change" style={{ color }}>
+                  {isUp ? <ArrowUpOutlined style={{ fontSize: 10 }} /> : <ArrowDownOutlined style={{ fontSize: 10 }} />}
+                  {formatSignedPct(idx.changePercent)}
                 </span>
-              }
-            />
-          </Card>
-        </Col>
-      ))}
-    </Row>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="ticker-right">
+        {highest && (
+          <div className="ticker-highlight">
+            <span className="ticker-hl-label">领跑</span>
+            <span className="ticker-hl-dot" style={{ background: highest.color }} />
+            <span className="ticker-hl-name">{highest.name}</span>
+            <span className="mono-num ticker-hl-val" style={{ color: getPnLColor(highest.totalReturn) }}>
+              {formatCompactCNY(highest.totalAssets)} ({formatSignedPct(highest.totalReturn)})
+            </span>
+          </div>
+        )}
+
+        {lowest && highest && lowest.id !== highest.id && (
+          <div className="ticker-highlight ticker-highlight-hide-md">
+            <span className="ticker-hl-label">垫底</span>
+            <span className="ticker-hl-dot" style={{ background: lowest.color }} />
+            <span className="ticker-hl-name">{lowest.name}</span>
+            <span className="mono-num ticker-hl-val" style={{ color: getPnLColor(lowest.totalReturn) }}>
+              {formatSignedPct(lowest.totalReturn)}
+            </span>
+          </div>
+        )}
+
+        <div className="ticker-actions">
+          {onRefresh && (
+            <Tooltip title={latestDate ? `最新净值日：${latestDate}，点击刷新` : '刷新实盘数据'}>
+              <Button size="small" icon={<SyncOutlined />} onClick={onRefresh} style={{ height: 32 }} />
+            </Tooltip>
+          )}
+          {onRunRound && (
+            <Tooltip title="推进一个交易日并触发所有活跃 AI 模型决策、模拟撮合与盯市结算">
+              <Button
+                type="primary"
+                size="small"
+                icon={<ThunderboltOutlined />}
+                loading={runningRound}
+                onClick={onRunRound}
+                style={{ height: 32, fontWeight: 600 }}
+              >
+                触发一轮 AI 交易
+              </Button>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
